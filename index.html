@@ -159,25 +159,105 @@
 
         <!-- ================= TAB: DASHBOARD ================= -->
         <section v-if="currentTab === 'dashboard'" class="space-y-6">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Saldo em Contas</span>
-              <div class="mt-2 flex items-baseline justify-between"><span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ formatCurrency(totalAccountsBalance) }}</span></div>
+          
+          <!-- BARRA DE FILTROS DO DASHBOARD -->
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-slate-900 dark:text-white">Visão Geral</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold">
+                {{ dashboardViewMode === 'invoice' ? 'Ciclo das Faturas' : 'Mês Calendário' }}
+              </span>
             </div>
-            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Entradas no Mês</span>
-              <div class="mt-2 flex items-baseline justify-between"><span class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">+{{ formatCurrency(monthMetrics.incomeRealized) }}</span></div>
-            </div>
-            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Despesas no Mês</span>
-              <div class="mt-2 flex items-baseline justify-between"><span class="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400">-{{ formatCurrency(monthMetrics.expenseRealized) }}</span></div>
-            </div>
-            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Resultado do Mês</span>
-              <div class="mt-2 flex items-baseline justify-between"><span class="text-2xl font-bold tracking-tight" :class="monthMetrics.netSavings >= 0 ? 'text-indigo-600' : 'text-rose-600'">{{ formatCurrency(monthMetrics.netSavings) }}</span></div>
+
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto text-xs">
+              <!-- Filtro Mês Calendário vs Ciclo da Fatura -->
+              <select v-model="dashboardViewMode" :class="['border rounded-lg px-3 py-2 font-semibold transition flex-1 sm:flex-none', dashboardViewMode === 'invoice' ? 'bg-indigo-50 dark:bg-indigo-950/80 border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700']">
+                <option value="month">📅 Mês Calendário</option>
+                <option value="invoice">📄 Ciclo da Fatura</option>
+              </select>
+
+              <!-- Filtro de Responsável -->
+              <div class="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 flex-1 sm:flex-none">
+                <button @click="dashboardOwner = 'all'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'all' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">
+                  Todos
+                </button>
+                <button @click="dashboardOwner = 'meu'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'meu' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">
+                  Meu
+                </button>
+                <button @click="dashboardOwner = 'pais'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'pais' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">
+                  Pais
+                </button>
+              </div>
             </div>
           </div>
 
+          <!-- CARDS DE RESUMO -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Saldo em Contas</span>
+              <div class="mt-2 flex items-baseline justify-between">
+                <span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ formatCurrency(totalAccountsBalance) }}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">Total acumulado em contas</p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Entradas no Período</span>
+              <div class="mt-2 flex items-baseline justify-between">
+                <span class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">+{{ formatCurrency(dashboardMetrics.totalIncome) }}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">
+                Recebido: <strong class="text-emerald-600/80 dark:text-emerald-400/80">{{ formatCurrency(dashboardMetrics.incomeRealized) }}</strong>
+              </p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">
+                {{ dashboardViewMode === 'invoice' ? 'Total das Faturas' : 'Despesas no Mês' }}
+              </span>
+              <div class="mt-2 flex items-baseline justify-between">
+                <span class="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400">-{{ formatCurrency(dashboardMetrics.totalExpense) }}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">
+                Pago: <strong class="text-slate-600 dark:text-slate-300">{{ formatCurrency(dashboardMetrics.expenseRealized) }}</strong> • Pend: <strong class="text-amber-500">{{ formatCurrency(dashboardMetrics.expensePending) }}</strong>
+              </p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Resultado do Período</span>
+              <div class="mt-2 flex items-baseline justify-between">
+                <span class="text-2xl font-bold tracking-tight" :class="dashboardMetrics.netSavings >= 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600 dark:text-rose-400'">{{ formatCurrency(dashboardMetrics.netSavings) }}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">Entradas menos despesas</p>
+            </div>
+          </div>
+
+          <!-- RESUMO CONSOLIDADO POR CARTÃO (Aparece no modo Ciclo da Fatura) -->
+          <div v-if="dashboardViewMode === 'invoice' && dashboardCardsSummary.length > 0" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Resumo por Cartão ({{ currentMonthFormatted }})</h3>
+              <span class="text-xs text-slate-400">
+                Filtro: <strong class="text-indigo-500">{{ dashboardOwner === 'all' ? 'Todos' : dashboardOwner === 'meu' ? 'Meu' : 'Pais' }}</strong>
+              </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div v-for="card in dashboardCardsSummary" :key="card.id" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700 bg-white shrink-0">
+                    <img v-if="getBankLogo(card.bank)" :src="getBankLogo(card.bank)" class="w-full h-full object-cover p-0.5" alt="">
+                    <span v-else class="w-full h-full" :style="{ backgroundColor: card.color }"></span>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ card.name }}</p>
+                    <p class="text-[10px] text-slate-400">Venc. {{ formatDate(card.dueDate) }}</p>
+                  </div>
+                </div>
+                <span class="text-sm font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">{{ formatCurrency(card.total) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- GRÁFICOS -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
               <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-4">Evolução Mensal</h3>
@@ -202,7 +282,6 @@
 
             <!-- GRADE DE FILTROS COM O NOVO FILTRO DE MODO FATURA (8 COLUNAS) -->
             <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-              <!-- Novo Seletor: Mês Calendário vs Ciclo da Fatura -->
               <select v-model="filterViewMode" :class="['border rounded-lg p-2 font-semibold transition', filterViewMode === 'invoice' ? 'bg-indigo-50 dark:bg-indigo-950/80 border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700']">
                 <option value="month">📅 Mês Calendário</option>
                 <option value="invoice">📄 Ciclo da Fatura</option>
@@ -221,7 +300,7 @@
               <select v-model="filterInstallment" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2"><option value="all">Forma Pgto</option><option value="installment_only">Parceladas</option><option value="single_only">À Vista</option></select>
             </div>
 
-            <!-- PAINEL DE CONFERÊNCIA RÁPIDA (Aparece quando "Ciclo da Fatura" está ativo ou quando um Cartão é selecionado) -->
+            <!-- PAINEL DE CONFERÊNCIA RÁPIDA -->
             <div v-if="filterViewMode === 'invoice' || filterCard !== 'all'" class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs bg-slate-50/60 dark:bg-slate-800/30 p-3 rounded-xl">
               <div class="flex items-center gap-2">
                 <span class="px-2 py-1 rounded bg-indigo-500/10 text-indigo-500 font-bold">
@@ -484,6 +563,7 @@
               <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto no-print">
                 <select v-model="selectedReportCard" class="w-full sm:w-80 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm">
                   <option value="">Selecione um Cartão...</option>
+                  <option value="all">💳 Todas as Faturas (Consolidado)</option>
                   <option v-for="c in creditCards" :key="c.id" :value="c.id">{{ c.name }} ({{ c.bank }})</option>
                 </select>
                 <!-- BOTÕES DE IMPRIMIR E PDF -->
@@ -496,29 +576,26 @@
               </div>
             </div>
 
-            <!-- ENVOLVEMOS A ÁREA DO RELATÓRIO COM O ID PARA EXPORTAÇÃO -->
+            <!-- ÁREA DO RELATÓRIO -->
             <div v-if="selectedReportCard" id="invoice-report-content" class="bg-white dark:bg-slate-900 rounded-xl p-2 sm:p-0">
-              <!-- Divisão de Custos da Fatura (SÃO BOTÕES CLICÁVEIS) -->
+              <!-- Divisão de Custos da Fatura (BOTÕES CLICÁVEIS) -->
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                <!-- Filtro Meu -->
                 <div @click="invoiceFilter = 'meu'" :class="['p-4 rounded-xl border transition cursor-pointer', invoiceFilter === 'meu' ? 'bg-indigo-50 dark:bg-indigo-900/40 border-indigo-500 ring-2 ring-indigo-500/50' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-indigo-400']">
                   <p class="text-xs text-slate-500 font-bold uppercase mb-1">Meu (Próprio)</p>
                   <p class="text-2xl font-bold text-indigo-600">{{ formatCurrency(invoiceTotalMeu) }}</p>
                 </div>
-                <!-- Filtro Pais -->
                 <div @click="invoiceFilter = 'pais'" :class="['p-4 rounded-xl border transition cursor-pointer', invoiceFilter === 'pais' ? 'bg-purple-50 dark:bg-purple-900/40 border-purple-500 ring-2 ring-purple-500/50' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-purple-400']">
                   <p class="text-xs text-slate-500 font-bold uppercase mb-1">Meus Pais</p>
                   <p class="text-2xl font-bold text-purple-600">{{ formatCurrency(invoiceTotalPais) }}</p>
                 </div>
-                <!-- Filtro Todos -->
                 <div @click="invoiceFilter = 'all'" :class="['p-4 rounded-xl border transition cursor-pointer', invoiceFilter === 'all' ? 'bg-rose-50 dark:bg-rose-900/40 border-rose-500 ring-2 ring-rose-500/50' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-rose-400']">
                   <p class="text-xs text-slate-500 font-bold uppercase mb-1">Total da Fatura</p>
                   <p class="text-2xl font-bold text-rose-600">{{ formatCurrency(invoiceTotal) }}</p>
                 </div>
               </div>
 
-              <!-- Ajuste de Datas Específicas -->
-              <div class="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 p-4 rounded-xl mb-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <!-- Ajuste de Datas Específicas (oculto quando Todas as Faturas está ativo) -->
+              <div v-if="selectedReportCard !== 'all'" class="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 p-4 rounded-xl mb-6 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div class="flex gap-6 text-sm">
                   <div>
                     <span class="text-slate-500 block text-xs uppercase font-bold">Fechamento</span>
@@ -534,12 +611,13 @@
                 </button>
               </div>
 
-              <!-- Tabela de Lançamentos da Fatura (USA A LISTA FILTRADA) -->
+              <!-- Tabela de Lançamentos da Fatura -->
               <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
                 <table class="w-full text-left text-sm">
                   <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                     <tr>
                       <th class="py-3 px-4">Data</th>
+                      <th v-if="selectedReportCard === 'all'" class="py-3 px-4">Cartão</th>
                       <th class="py-3 px-4">Descrição</th>
                       <th class="py-3 px-4">Responsável</th>
                       <th class="py-3 px-4 text-right">Valor (R$)</th>
@@ -547,7 +625,14 @@
                   </thead>
                   <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                     <tr v-for="item in filteredInvoiceTransactions" :key="item.id" class="hover:bg-slate-50/75 dark:hover:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800/50">
-                      <td class="py-3 px-4 text-xs text-slate-500">{{ formatDate(item.date) }}</td>
+                      <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">{{ formatDate(item.date) }}</td>
+                      <td v-if="selectedReportCard === 'all'" class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <div class="flex items-center gap-1.5">
+                          <img v-if="getBankLogo(getCardBank(item.cardId))" :src="getBankLogo(getCardBank(item.cardId))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
+                          <span v-else>💳</span>
+                          <span>{{ getCardName(item.cardId) }}</span>
+                        </div>
+                      </td>
                       <td class="py-3 px-4 font-medium text-slate-900 dark:text-slate-100">
                         {{ item.description }}
                         <span v-if="item.installmentTotal" class="text-xs text-indigo-500 ml-1 font-bold">
@@ -558,10 +643,10 @@
                         <span v-if="item.owner === 'pais'" class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 font-bold border border-purple-500/20">👤 Pais</span>
                         <span v-else class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 font-bold border border-indigo-500/20">Meu</span>
                       </td>
-                      <td class="py-3 px-4 text-right font-bold text-rose-600">{{ formatCurrency(item.amount) }}</td>
+                      <td class="py-3 px-4 text-right font-bold text-rose-600 whitespace-nowrap">{{ formatCurrency(item.amount) }}</td>
                     </tr>
                     <tr v-if="filteredInvoiceTransactions.length === 0">
-                      <td colspan="4" class="py-6 text-center text-slate-500">Nenhum lançamento nesta fatura com este filtro.</td>
+                      <td :colspan="selectedReportCard === 'all' ? 5 : 4" class="py-6 text-center text-slate-500">Nenhum lançamento nesta fatura com este filtro.</td>
                     </tr>
                   </tbody>
                 </table>
@@ -705,6 +790,11 @@
         const activeModal = ref(null);
         const previousModal = ref(null);
 
+        // Filtros do Dashboard
+        const dashboardViewMode = ref('month'); // 'month' ou 'invoice'
+        const dashboardOwner = ref('all');      // 'all', 'meu', 'pais'
+
+        // Filtros de Lançamentos
         const searchQuery = ref('');
         const filterViewMode = ref('month'); // 'month' (Mês Calendário) ou 'invoice' (Ciclo da Fatura)
         const filterType = ref('all');
@@ -902,11 +992,9 @@
           return `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
         };
 
-        // Nova função: Verifica se um lançamento pertence ao Ciclo da Fatura do mês selecionado no topo
-        const isTransactionInCurrentInvoice = (t) => {
+        // Verifica se um lançamento pertence ao Ciclo da Fatura de um mês/ano específico
+        const isTransactionInInvoiceForMonth = (t, targetY, targetM) => {
           if (!t.cardId || t.type !== 'expense') return false;
-          const targetY = currentDate.value.getFullYear();
-          const targetM = currentDate.value.getMonth();
           let prevY = targetY;
           let prevM = targetM - 1;
           if (prevM < 0) { prevM = 11; prevY--; }
@@ -915,7 +1003,64 @@
           return t.date >= prevClosingStr && t.date < currClosingStr;
         };
 
-        // Exibe as datas de início, fim e vencimento quando um cartão está selecionado no modo Fatura
+        // Verifica se um lançamento pertence ao Ciclo da Fatura do mês selecionado no topo
+        const isTransactionInCurrentInvoice = (t) => {
+          return isTransactionInInvoiceForMonth(t, currentDate.value.getFullYear(), currentDate.value.getMonth());
+        };
+
+        // Retorna os lançamentos de um mês/ano conforme o modo (Mês Calendário ou Ciclo da Fatura) e Responsável
+        const getDashboardTransactionsForMonth = (targetY, targetM) => {
+          const baseList = dashboardViewMode.value === 'invoice'
+            ? transactions.value.filter(t => isTransactionInInvoiceForMonth(t, targetY, targetM))
+            : transactions.value.filter(t => {
+                const dt = new Date(t.date + 'T00:00:00');
+                return dt.getFullYear() === targetY && dt.getMonth() === targetM;
+              });
+
+          if (dashboardOwner.value === 'all') return baseList;
+          return baseList.filter(t => (t.owner || 'meu') === dashboardOwner.value);
+        };
+
+        // Lançamentos do Dashboard para o mês atual
+        const dashboardTransactions = computed(() => {
+          return getDashboardTransactionsForMonth(currentDate.value.getFullYear(), currentDate.value.getMonth());
+        });
+
+        // Métricas do Dashboard (respeitando filtros de Visão e Responsável)
+        const dashboardMetrics = computed(() => {
+          let incomeRealized = 0, incomePending = 0, expenseRealized = 0, expensePending = 0;
+          dashboardTransactions.value.forEach(t => {
+            if (t.type === 'income') {
+              if (t.status === 'received' || t.status === 'paid') incomeRealized += Number(t.amount);
+              else incomePending += Number(t.amount);
+            } else if (t.type === 'expense') {
+              if (t.status === 'paid') expenseRealized += Number(t.amount);
+              else expensePending += Number(t.amount);
+            }
+          });
+          const totalIncome = incomeRealized + incomePending;
+          const totalExpense = expenseRealized + expensePending;
+          const netSavings = totalIncome - totalExpense;
+          return { incomeRealized, incomePending, expenseRealized, expensePending, totalIncome, totalExpense, netSavings };
+        });
+
+        // Resumo por cartão no Dashboard (quando no modo Ciclo da Fatura)
+        const dashboardCardsSummary = computed(() => {
+          const targetY = currentDate.value.getFullYear();
+          const targetM = currentDate.value.getMonth();
+          return creditCards.value.map(card => {
+            const total = dashboardTransactions.value
+              .filter(t => t.cardId === card.id && t.type === 'expense')
+              .reduce((sum, t) => sum + Number(t.amount), 0);
+            return {
+              ...card,
+              total,
+              dueDate: getDateStr(card.id, targetY, targetM, 'dueDate')
+            };
+          });
+        });
+
+        // Exibe as datas de início, fim e vencimento quando um cartão está selecionado no modo Fatura (Lançamentos)
         const selectedCardCycleInfo = computed(() => {
           if (filterCard.value === 'all') return null;
           const targetY = currentDate.value.getFullYear();
@@ -956,7 +1101,7 @@
           return Array.from(subs).sort();
         });
 
-        // Lista de lançamentos atualizada: alterna entre Mês Calendário e Ciclo da Fatura
+        // Lista de lançamentos: alterna entre Mês Calendário e Ciclo da Fatura
         const filteredTransactions = computed(() => {
           const sourceList = filterViewMode.value === 'invoice'
             ? transactions.value.filter(t => isTransactionInCurrentInvoice(t))
@@ -977,7 +1122,6 @@
           }).sort((a,b) => b.date.localeCompare(a.date));
         });
 
-        // Soma rápida dos lançamentos filtrados para auxiliar na conferência da fatura
         const filteredTotals = computed(() => {
           let meu = 0, pais = 0, total = 0;
           filteredTransactions.value.forEach(t => {
@@ -1018,13 +1162,20 @@
         const availableCategories = computed(() => categories.value.filter(c => txForm.value.type === 'income' ? c.type === 'income' : c.type !== 'income'));
 
         const currentInvoiceDetails = computed(() => {
-          if (!selectedReportCard.value) return { closingDate: '', dueDate: '' };
+          if (!selectedReportCard.value || selectedReportCard.value === 'all') return { closingDate: '', dueDate: '' };
           const targetY = currentDate.value.getFullYear(); const targetM = currentDate.value.getMonth();
           return { closingDate: getDateStr(selectedReportCard.value, targetY, targetM, 'closingDate'), dueDate: getDateStr(selectedReportCard.value, targetY, targetM, 'dueDate') };
         });
 
         const invoiceTransactions = computed(() => {
           if (!selectedReportCard.value) return [];
+
+          if (selectedReportCard.value === 'all') {
+            return transactions.value
+              .filter(t => isTransactionInCurrentInvoice(t))
+              .sort((a, b) => a.date.localeCompare(b.date));
+          }
+
           const cardId = selectedReportCard.value;
           const targetY = currentDate.value.getFullYear(); const targetM = currentDate.value.getMonth();
           let prevY = targetY; let prevM = targetM - 1; if (prevM < 0) { prevM = 11; prevY--; }
@@ -1065,9 +1216,13 @@
 
         const exportPDF = () => {
           const element = document.getElementById('invoice-report-content');
+          const fileName = selectedReportCard.value === 'all'
+            ? `Todas_Faturas_${currentMonthFormatted.value.replace(/\s+/g, '_')}.pdf`
+            : `Fatura_${currentInvoiceDetails.value.closingDate}.pdf`;
+
           const opt = {
             margin:       0.5,
-            filename:     `Fatura_${currentInvoiceDetails.value.closingDate}.pdf`,
+            filename:     fileName,
             image:        { type: 'jpeg', quality: 0.98 },
             html2canvas:  { scale: 2 },
             jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
@@ -1218,9 +1373,12 @@
           if (flowCanvas) {
             const labels = [], incomeData = [], expenseData = [];
             for (let i = 5; i >= 0; i--) {
-              const d = new Date(currentDate.value.getFullYear(), currentDate.value.getMonth() - i, 1); const mName = d.toLocaleString('pt-BR', { month: 'short' }); labels.push(mName.charAt(0).toUpperCase() + mName.slice(1));
-              const txs = transactions.value.filter(t => { const itemDate = new Date(t.date + 'T00:00:00'); return itemDate.getFullYear() === d.getFullYear() && itemDate.getMonth() === d.getMonth(); });
-              incomeData.push(txs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)); expenseData.push(txs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0));
+              const d = new Date(currentDate.value.getFullYear(), currentDate.value.getMonth() - i, 1);
+              const mName = d.toLocaleString('pt-BR', { month: 'short' });
+              labels.push(mName.charAt(0).toUpperCase() + mName.slice(1));
+              const txs = getDashboardTransactionsForMonth(d.getFullYear(), d.getMonth());
+              incomeData.push(txs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0));
+              expenseData.push(txs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0));
             }
             if (flowChartInstance) flowChartInstance.destroy();
             flowChartInstance = new Chart(flowCanvas, { type: 'bar', data: { labels, datasets: [{ label: 'Receitas', data: incomeData, backgroundColor: '#10b981', borderRadius: 6 }, { label: 'Despesas', data: expenseData, backgroundColor: '#f43f5e', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: isDark.value ? '#cbd5e1' : '#475569' } } }, scales: { x: { ticks: { color: isDark.value ? '#94a3b8' : '#64748b' }, grid: { display: false } }, y: { ticks: { color: isDark.value ? '#94a3b8' : '#64748b' }, grid: { color: isDark.value ? '#334155' : '#f1f5f9' } } } } });
@@ -1229,7 +1387,10 @@
           const donutCanvas = document.getElementById('categoryDonutChart');
           if (donutCanvas) {
             const catMap = {};
-            currentMonthTransactions.value.filter(t => t.type === 'expense').forEach(t => { const cName = getCategoryName(t.categoryId); catMap[cName] = (catMap[cName] || 0) + Number(t.amount); });
+            dashboardTransactions.value.filter(t => t.type === 'expense').forEach(t => {
+              const cName = getCategoryName(t.categoryId);
+              catMap[cName] = (catMap[cName] || 0) + Number(t.amount);
+            });
             const labels = Object.keys(catMap), data = Object.values(catMap);
             if (donutChartInstance) donutChartInstance.destroy();
             donutChartInstance = new Chart(donutCanvas, { type: 'doughnut', data: { labels: labels.length ? labels : ['Sem Gastos'], datasets: [{ data: data.length ? data : [1], backgroundColor: ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#94a3b8'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, color: isDark.value ? '#cbd5e1' : '#475569', font: { size: 10 } } } }, cutout: '70%' } });
@@ -1237,6 +1398,7 @@
         };
 
         watch(currentTab, (newTab) => { if (newTab === 'dashboard') nextTick(() => renderCharts()); });
+        watch([dashboardViewMode, dashboardOwner], () => { if (currentTab.value === 'dashboard') nextTick(() => renderCharts()); });
         
         onMounted(() => { 
           auth.onAuthStateChanged((user) => { 
@@ -1248,6 +1410,7 @@
         return {
           appName, appIcon, isAuthenticated, isLoggingIn, loginEmail, loginPassword, loginError, handleLogin, handleGoogleLogin, handleLogout,
           getBankLogo, isDark, currentTab, tabs, currentMonthFormatted, changeMonth, toggleTheme, formatCurrency, formatDate,
+          dashboardViewMode, dashboardOwner, dashboardMetrics, dashboardCardsSummary,
           accounts, creditCards, categories, transactions, installments, totalAccountsBalance, monthMetrics, projectedMonthEndBalance, totalFutureInstallmentsAmount,
           filteredTransactions, filteredTotals, selectedCardCycleInfo, installmentSummaryList, getCategoryName, getAccountName, getCardName, getCardBank, getCardSpent, getCardSpentByOwner, getCategoryMonthlySpent, translateStatus,
           searchQuery, filterViewMode, filterType, filterCategory, filterSubCategory, filterOwner, filterStatus, filterInstallment, filterCard, availableSubCategories, 
