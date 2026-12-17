@@ -3,17 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <!-- Tags atualizadas para Web App Mobile sem avisos no console -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0f172a">
-  
+
   <link id="dynamic-favicon" rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/5501/5501375.png">
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/5501/5501375.png">
-  
+
   <title id="dynamic-title">Fluxo — Controle Financeiro</title>
-  
+
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -36,7 +35,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
 
-  <!-- Biblioteca html2pdf.js para exportação de PDF -->
+  <!-- html2pdf.js para exportação de PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <!-- Google Fonts: Inter -->
@@ -51,21 +50,33 @@
     ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.4); border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: rgba(156, 163, 175, 0.6); }
 
-    /* CSS para Impressão limpa do Relatório */
     @media print {
       body * { visibility: hidden; }
       #invoice-report-content, #invoice-report-content * { visibility: visible; }
-      #invoice-report-content { position: absolute; left: 0; top: 0; width: 100%; padding: 20px; }
+      #invoice-report-content { position: absolute; left: 0; top: 0; width: 100%; padding: 20px; background: white !important; color: #0f172a !important; }
       .no-print { display: none !important; }
-      body { background-color: white; }
+      body { background-color: white !important; }
     }
   </style>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-200">
 
   <div id="app" class="flex flex-col min-h-screen">
-    
-    <!-- ================= ECRÃ DE LOGIN ================= -->
+
+    <!-- ================= TOASTS ================= -->
+    <div class="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] sm:w-auto pointer-events-none no-print">
+      <div v-for="t in toasts" :key="t.id" @click="dismissToast(t.id)"
+        :class="['pointer-events-auto cursor-pointer px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold flex items-center justify-between gap-3 backdrop-blur-md transition',
+          t.type === 'success' ? 'bg-emerald-600/95 text-white border-emerald-500' :
+          t.type === 'error' ? 'bg-rose-600/95 text-white border-rose-500' :
+          t.type === 'warning' ? 'bg-amber-500/95 text-slate-950 border-amber-400' :
+          'bg-slate-900/95 text-white border-slate-700']">
+        <span>{{ t.message }}</span>
+        <span class="opacity-70 text-base leading-none">&times;</span>
+      </div>
+    </div>
+
+    <!-- ================= TELA DE LOGIN ================= -->
     <div v-if="!isAuthenticated" class="min-h-screen flex items-center justify-center p-4">
       <div class="bg-white dark:bg-slate-900 w-full max-w-md p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl">
         <div class="text-center mb-8">
@@ -75,7 +86,7 @@
           <h2 class="text-2xl font-bold text-slate-900 dark:text-white">Bem-vindo ao Fluxo</h2>
           <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Faça login para acessar</p>
         </div>
-        
+
         <form @submit.prevent="handleLogin" class="space-y-4">
           <div>
             <label class="block text-sm font-semibold mb-1">E-mail</label>
@@ -86,7 +97,7 @@
             <input v-model="loginPassword" type="password" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm">
           </div>
           <div v-if="loginError" class="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-semibold text-center leading-relaxed">{{ loginError }}</div>
-          <button type="submit" :disabled="isLoggingIn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg transition">{{ isLoggingIn ? 'Verificando...' : 'Entrar' }}</button>
+          <button type="submit" :disabled="isLoggingIn" class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold py-3 rounded-lg transition">{{ isLoggingIn ? 'Verificando...' : 'Entrar' }}</button>
         </form>
 
         <div class="mt-6 flex items-center justify-between">
@@ -95,8 +106,8 @@
           <span class="border-b border-slate-200 dark:border-slate-700 w-1/5 lg:w-1/4"></span>
         </div>
 
-        <button @click="handleGoogleLogin" :disabled="isLoggingIn" type="button" class="mt-6 w-full border border-slate-200 dark:border-slate-700 font-bold py-3 rounded-lg flex justify-center items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+        <button @click="handleGoogleLogin" :disabled="isLoggingIn" type="button" class="mt-6 w-full border border-slate-200 dark:border-slate-700 font-bold py-3 rounded-lg flex justify-center items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
           Google
         </button>
       </div>
@@ -104,36 +115,43 @@
 
     <!-- ================= APLICAÇÃO PRINCIPAL ================= -->
     <div v-else class="flex flex-col min-h-screen w-full">
-      
+
       <!-- Top Navigation Bar -->
       <header class="sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 lg:px-8 py-3.5 no-print">
-        <div class="max-w-7xl mx-auto flex items-center justify-between">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 overflow-hidden p-1.5">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 overflow-hidden p-1.5 shrink-0">
               <img :src="appIcon" class="w-full h-full object-contain filter invert" alt="Logo">
             </div>
             <div class="hidden sm:block">
-              <h1 class="text-base font-bold tracking-tight text-slate-900 dark:text-white leading-tight">{{ appName }}</h1>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Gestão Financeira & Inteligência</p>
+              <div class="flex items-center gap-2">
+                <h1 class="text-base font-bold tracking-tight text-slate-900 dark:text-white leading-tight">{{ appName }}</h1>
+                <span v-if="isSaving" class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-500 font-semibold animate-pulse">Salvando...</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Gestão Financeira &amp; Conciliação</p>
             </div>
           </div>
 
-          <div class="flex items-center gap-2 sm:gap-3">
+          <div class="flex items-center gap-1.5 sm:gap-2.5">
             <div class="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
-              <button @click="changeMonth(-1)" class="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-600 dark:text-slate-300">
+              <button @click="changeMonth(-1)" class="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-600 dark:text-slate-300" title="Mês anterior">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
               </button>
-              <span class="px-2 sm:px-3 text-[10px] sm:text-xs font-semibold uppercase tracking-wider min-w-[90px] sm:min-w-[120px] text-center">
+              <button @click="goToCurrentMonth" class="px-2 sm:px-3 text-[10px] sm:text-xs font-semibold uppercase tracking-wider min-w-[90px] sm:min-w-[125px] text-center hover:text-indigo-500 transition" title="Voltar para o mês atual">
                 {{ currentMonthFormatted }}
-              </span>
-              <button @click="changeMonth(1)" class="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-600 dark:text-slate-300">
+              </button>
+              <button @click="changeMonth(1)" class="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-600 dark:text-slate-300" title="Próximo mês">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
               </button>
             </div>
 
+            <button @click="exportBackupJSON" class="p-2 text-slate-500 hover:text-indigo-600 transition hidden md:inline-flex" title="Baixar Backup JSON">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </button>
+
             <button @click="toggleTheme" class="p-2 text-slate-500 hover:text-indigo-600 transition" title="Alternar Tema">
-              <svg v-if="isDark" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
-              <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
+              <svg v-if="isDark" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+              <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
             </button>
 
             <button @click="openModal('transaction')" class="flex items-center gap-1 sm:gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-3 sm:px-4 py-2 rounded-lg font-medium text-xs sm:text-sm shadow-md shadow-indigo-600/25 transition">
@@ -142,7 +160,7 @@
               <span class="sm:hidden">Novo</span>
             </button>
 
-            <button @click="handleLogout" class="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg transition" title="Sair">Sair</button>
+            <button @click="handleLogout" class="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg transition text-xs sm:text-sm font-semibold" title="Sair">Sair</button>
           </div>
         </div>
 
@@ -157,36 +175,36 @@
 
       <main class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6">
 
+        <!-- LOADING INICIAL -->
+        <div v-if="isLoadingData" class="py-20 flex flex-col items-center justify-center gap-3 text-slate-400">
+          <div class="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-600 rounded-full animate-spin"></div>
+          <p class="text-sm font-medium">Sincronizando dados com o Firebase...</p>
+        </div>
+
+        <template v-else>
+
         <!-- ================= TAB: DASHBOARD ================= -->
         <section v-if="currentTab === 'dashboard'" class="space-y-6">
-          
+
           <!-- BARRA DE FILTROS DO DASHBOARD -->
           <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <span class="text-sm font-bold text-slate-900 dark:text-white">Visão Geral</span>
               <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold">
-                {{ dashboardViewMode === 'invoice' ? 'Ciclo das Faturas' : 'Mês Calendário' }}
+                {{ dashboardViewMode === 'invoice' ? 'Contas do Mês + Ciclo das Faturas' : 'Mês Calendário' }}
               </span>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto text-xs">
-              <!-- Filtro Mês Calendário vs Ciclo da Fatura -->
               <select v-model="dashboardViewMode" :class="['border rounded-lg px-3 py-2 font-semibold transition flex-1 sm:flex-none', dashboardViewMode === 'invoice' ? 'bg-indigo-50 dark:bg-indigo-950/80 border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700']">
                 <option value="month">📅 Mês Calendário</option>
                 <option value="invoice">📄 Ciclo da Fatura</option>
               </select>
 
-              <!-- Filtro de Responsável -->
               <div class="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 flex-1 sm:flex-none">
-                <button @click="dashboardOwner = 'all'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'all' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">
-                  Todos
-                </button>
-                <button @click="dashboardOwner = 'meu'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'meu' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">
-                  Meu
-                </button>
-                <button @click="dashboardOwner = 'pais'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'pais' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">
-                  Pais
-                </button>
+                <button @click="dashboardOwner = 'all'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'all' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">Todos</button>
+                <button @click="dashboardOwner = 'meu'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'meu' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">Meu</button>
+                <button @click="dashboardOwner = 'pais'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'pais' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">Pais</button>
               </div>
             </div>
           </div>
@@ -198,7 +216,9 @@
               <div class="mt-2 flex items-baseline justify-between">
                 <span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ formatCurrency(totalAccountsBalance) }}</span>
               </div>
-              <p class="text-[11px] text-slate-400 mt-1">Total acumulado em contas</p>
+              <p class="text-[11px] text-slate-400 mt-1">
+                Projetado fim do mês: <strong :class="projectedMonthEndBalance >= 0 ? 'text-slate-600 dark:text-slate-300' : 'text-rose-500'">{{ formatCurrency(projectedMonthEndBalance) }}</strong>
+              </p>
             </div>
 
             <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -207,13 +227,13 @@
                 <span class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">+{{ formatCurrency(dashboardMetrics.totalIncome) }}</span>
               </div>
               <p class="text-[11px] text-slate-400 mt-1">
-                Recebido: <strong class="text-emerald-600/80 dark:text-emerald-400/80">{{ formatCurrency(dashboardMetrics.incomeRealized) }}</strong>
+                Receb: <strong class="text-emerald-600/80 dark:text-emerald-400/80">{{ formatCurrency(dashboardMetrics.incomeRealized) }}</strong> • Pend: <strong class="text-amber-500">{{ formatCurrency(dashboardMetrics.incomePending) }}</strong>
               </p>
             </div>
 
             <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                {{ dashboardViewMode === 'invoice' ? 'Total das Faturas' : 'Despesas no Mês' }}
+                {{ dashboardViewMode === 'invoice' ? 'Despesas + Faturas' : 'Despesas no Mês' }}
               </span>
               <div class="mt-2 flex items-baseline justify-between">
                 <span class="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400">-{{ formatCurrency(dashboardMetrics.totalExpense) }}</span>
@@ -228,24 +248,35 @@
               <div class="mt-2 flex items-baseline justify-between">
                 <span class="text-2xl font-bold tracking-tight" :class="dashboardMetrics.netSavings >= 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600 dark:text-rose-400'">{{ formatCurrency(dashboardMetrics.netSavings) }}</span>
               </div>
-              <p class="text-[11px] text-slate-400 mt-1">Entradas menos despesas</p>
+              <p class="text-[11px] text-slate-400 mt-1">
+                Taxa de economia: <strong :class="dashboardMetrics.savingsRate >= 0 ? 'text-emerald-500' : 'text-rose-500'">{{ dashboardMetrics.savingsRate.toFixed(1) }}%</strong>
+              </p>
             </div>
           </div>
 
-          <!-- RESUMO CONSOLIDADO POR CARTÃO (Aparece no modo Ciclo da Fatura) -->
-          <div v-if="dashboardViewMode === 'invoice' && dashboardCardsSummary.length > 0" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Resumo por Cartão ({{ currentMonthFormatted }})</h3>
-              <span class="text-xs text-slate-400">
-                Filtro: <strong class="text-indigo-500">{{ dashboardOwner === 'all' ? 'Todos' : dashboardOwner === 'meu' ? 'Meu' : 'Pais' }}</strong>
-              </span>
+          <!-- INDICADOR DE PARCELAS FUTURAS + RESUMO POR CARTÃO -->
+          <div v-if="dashboardCardsSummary.length > 0" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Faturas por Cartão — Ciclo {{ currentMonthFormatted }}</h3>
+                <p class="text-[11px] text-slate-400">Clique em um cartão para abrir a conferência detalhada em Relatórios</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-xs">
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300">
+                  Parcelas futuras pendentes: <strong class="text-rose-500">{{ formatCurrency(totalFutureInstallmentsAmount) }}</strong>
+                </span>
+                <span class="text-slate-400">
+                  Filtro: <strong class="text-indigo-500">{{ dashboardOwner === 'all' ? 'Todos' : dashboardOwner === 'meu' ? 'Meu' : 'Pais' }}</strong>
+                </span>
+              </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div v-for="card in dashboardCardsSummary" :key="card.id" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-3">
+              <button v-for="card in dashboardCardsSummary" :key="card.id" @click="openCardReport(card.id)" type="button"
+                class="text-left p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 hover:border-indigo-500 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/30 transition flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 min-w-0">
                   <div class="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700 bg-white shrink-0">
-                    <img v-if="getBankLogo(card.bank)" :src="getBankLogo(card.bank)" class="w-full h-full object-cover p-0.5" alt="">
-                    <span v-else class="w-full h-full" :style="{ backgroundColor: card.color }"></span>
+                    <img v-if="getBankLogo(card.bank) && !failedLogos[getBankLogo(card.bank)]" :src="getBankLogo(card.bank)" @error="onLogoError(getBankLogo(card.bank))" class="w-full h-full object-cover p-0.5" alt="">
+                    <span v-else class="w-full h-full flex items-center justify-center text-white text-xs font-bold" :style="{ backgroundColor: card.color || '#8b5cf6' }">{{ card.name.charAt(0).toUpperCase() }}</span>
                   </div>
                   <div class="min-w-0">
                     <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ card.name }}</p>
@@ -253,14 +284,14 @@
                   </div>
                 </div>
                 <span class="text-sm font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">{{ formatCurrency(card.total) }}</span>
-              </div>
+              </button>
             </div>
           </div>
 
           <!-- GRÁFICOS -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
-              <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-4">Evolução Mensal</h3>
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-4">Evolução Mensal (Últimos 6 meses)</h3>
               <div class="h-64 relative"><canvas id="flowHistoryChart"></canvas></div>
             </div>
             <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
@@ -273,14 +304,22 @@
         <!-- ================= TAB: LANÇAMENTOS ================= -->
         <section v-if="currentTab === 'transactions'" class="space-y-4">
           <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <div class="flex flex-col md:flex-row gap-3 items-center justify-between">
+            <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
               <div class="relative w-full md:w-80">
-                <input v-model="searchQuery" type="text" placeholder="Buscar descrição ou subcategoria..." class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <input v-model="searchQuery" type="text" placeholder="Buscar descrição ou subgrupo..." class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
               </div>
-              <button @click="openModal('transaction')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition">+ Lançamento</button>
+              <div class="flex flex-wrap items-center gap-2">
+                <button v-if="hasActiveFilters" @click="clearFilters" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">
+                  ✕ Limpar Filtros
+                </button>
+                <button @click="exportCSV" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition">
+                  ⬇ CSV
+                </button>
+                <button @click="openModal('transaction')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition">+ Lançamento</button>
+              </div>
             </div>
 
-            <!-- GRADE DE FILTROS COM O NOVO FILTRO DE MODO FATURA (8 COLUNAS) -->
+            <!-- GRADE DE FILTROS (8 COLUNAS) -->
             <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
               <select v-model="filterViewMode" :class="['border rounded-lg p-2 font-semibold transition', filterViewMode === 'invoice' ? 'bg-indigo-50 dark:bg-indigo-950/80 border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700']">
                 <option value="month">📅 Mês Calendário</option>
@@ -300,23 +339,25 @@
               <select v-model="filterInstallment" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2"><option value="all">Forma Pgto</option><option value="installment_only">Parceladas</option><option value="single_only">À Vista</option></select>
             </div>
 
-            <!-- PAINEL DE CONFERÊNCIA RÁPIDA -->
-            <div v-if="filterViewMode === 'invoice' || filterCard !== 'all'" class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs bg-slate-50/60 dark:bg-slate-800/30 p-3 rounded-xl">
-              <div class="flex items-center gap-2">
+            <!-- TOTALIZADOR SEMPRE VISÍVEL -->
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 text-xs bg-slate-50/60 dark:bg-slate-800/30 p-3 rounded-xl">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2 py-1 rounded bg-indigo-500/10 text-indigo-500 font-bold">
-                  {{ filterViewMode === 'invoice' ? '📄 Modo Conferência de Fatura' : '📅 Visão Mensal do Cartão' }}
+                  {{ filteredTransactions.length }} {{ filteredTransactions.length === 1 ? 'item' : 'itens' }}
                 </span>
                 <span v-if="filterViewMode === 'invoice' && selectedCardCycleInfo" class="text-slate-500 dark:text-slate-400">
-                  Período: <strong class="text-slate-700 dark:text-slate-200">{{ formatDate(selectedCardCycleInfo.start) }}</strong> até <strong class="text-slate-700 dark:text-slate-200">{{ formatDate(selectedCardCycleInfo.end) }}</strong> (Venc: {{ formatDate(selectedCardCycleInfo.due) }})
+                  Ciclo: <strong class="text-slate-700 dark:text-slate-200">{{ formatDate(selectedCardCycleInfo.start) }}</strong> a <strong class="text-slate-700 dark:text-slate-200">{{ formatDate(selectedCardCycleInfo.end) }}</strong> (Venc: {{ formatDate(selectedCardCycleInfo.due) }})
                 </span>
                 <span v-else-if="filterViewMode === 'invoice'" class="text-slate-500 dark:text-slate-400">
-                  Exibindo lançamentos no ciclo de fechamento de cada cartão em {{ currentMonthFormatted }}.
+                  Modo Conferência de Fatura ({{ currentMonthFormatted }})
                 </span>
               </div>
-              <div class="flex flex-wrap items-center gap-4">
+              <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+                <div v-if="filteredTotals.income > 0"><span class="text-slate-400">Entradas:</span> <strong class="text-emerald-500 ml-1">+{{ formatCurrency(filteredTotals.income) }}</strong></div>
                 <div><span class="text-slate-400">Meu:</span> <strong class="text-indigo-500 ml-1">{{ formatCurrency(filteredTotals.meu) }}</strong></div>
                 <div><span class="text-slate-400">Pais:</span> <strong class="text-purple-500 ml-1">{{ formatCurrency(filteredTotals.pais) }}</strong></div>
-                <div class="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20"><span class="text-slate-400">Total Listado:</span> <strong class="text-rose-500 ml-1 text-sm">{{ formatCurrency(filteredTotals.total) }}</strong></div>
+                <div class="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20"><span class="text-slate-400">Saídas:</span> <strong class="text-rose-500 ml-1">{{ formatCurrency(filteredTotals.expense) }}</strong></div>
+                <div v-if="filteredTotals.income > 0" class="px-2.5 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/20"><span class="text-slate-400">Líquido:</span> <strong :class="['ml-1', filteredTotals.net >= 0 ? 'text-emerald-500' : 'text-rose-500']">{{ formatCurrency(filteredTotals.net) }}</strong></div>
               </div>
             </div>
           </div>
@@ -324,14 +365,20 @@
           <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800 select-none">
                   <tr>
-                    <th class="py-3.5 px-4">Data</th>
-                    <th class="py-3.5 px-4">Descrição</th>
+                    <th @click="toggleSort('date')" class="py-3.5 px-4 cursor-pointer hover:text-indigo-500 transition whitespace-nowrap">
+                      Data <span v-if="sortKey === 'date'">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
+                    </th>
+                    <th @click="toggleSort('description')" class="py-3.5 px-4 cursor-pointer hover:text-indigo-500 transition whitespace-nowrap">
+                      Descrição <span v-if="sortKey === 'description'">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
+                    </th>
                     <th class="py-3.5 px-4">Categoria / Resp.</th>
                     <th class="py-3.5 px-4">Origem / Destino</th>
                     <th class="py-3.5 px-4">Status</th>
-                    <th class="py-3.5 px-4 text-right">Valor</th>
+                    <th @click="toggleSort('amount')" class="py-3.5 px-4 text-right cursor-pointer hover:text-indigo-500 transition whitespace-nowrap">
+                      Valor <span v-if="sortKey === 'amount'">{{ sortDir === 'asc' ? '↑' : '↓' }}</span>
+                    </th>
                     <th class="py-3.5 px-4 text-center">Ações</th>
                   </tr>
                 </thead>
@@ -339,16 +386,17 @@
                   <tr v-for="item in filteredTransactions" :key="item.id" class="hover:bg-slate-50/75 dark:hover:bg-slate-800/40 transition">
                     <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">{{ formatDate(item.date) }}</td>
                     <td class="py-3 px-4 font-medium text-slate-900 dark:text-slate-100">
-                      <div class="flex items-center gap-2">
+                      <div class="flex items-center gap-2 flex-wrap">
                         <span>{{ item.description }}</span>
                         <span v-if="item.installmentTotal" class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-500 font-semibold">{{ item.installmentCurrent }}/{{ item.installmentTotal }}</span>
                         <span v-if="item.isRecurring" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-400 font-semibold" title="Recorrente">↻ Fixo</span>
+                        <span v-if="item.reconciled" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 font-semibold" title="Conferido no extrato">✓ Conf.</span>
                       </div>
                     </td>
                     <td class="py-3 px-4 text-xs">
                       <div class="flex flex-col gap-1 items-start">
                         <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                          {{ getCategoryName(item.categoryId) }}
+                          {{ item.type === 'transfer' ? 'Transferência' : getCategoryName(item.categoryId) }}
                           <span v-if="item.subCategory" class="text-slate-400 font-semibold">• {{ item.subCategory }}</span>
                         </span>
                         <span v-if="item.owner === 'pais'" class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold border border-purple-500/20">👤 Pais</span>
@@ -357,18 +405,18 @@
                     <td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">
                       <div class="flex items-center gap-1.5">
                         <div v-if="item.type === 'transfer'" class="flex items-center gap-1">
-                          <img v-if="getBankLogo(getAccountName(item.accountId))" :src="getBankLogo(getAccountName(item.accountId))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
-                          <span>{{ getAccountName(item.accountId) }}</span> → 
-                          <img v-if="getBankLogo(getAccountName(item.destinationAccountId))" :src="getBankLogo(getAccountName(item.destinationAccountId))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
+                          <img v-if="getBankLogo(getAccountName(item.accountId)) && !failedLogos[getBankLogo(getAccountName(item.accountId))]" :src="getBankLogo(getAccountName(item.accountId))" @error="onLogoError(getBankLogo(getAccountName(item.accountId)))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
+                          <span>{{ getAccountName(item.accountId) }}</span> →
+                          <img v-if="getBankLogo(getAccountName(item.destinationAccountId)) && !failedLogos[getBankLogo(getAccountName(item.destinationAccountId))]" :src="getBankLogo(getAccountName(item.destinationAccountId))" @error="onLogoError(getBankLogo(getAccountName(item.destinationAccountId)))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
                           <span>{{ getAccountName(item.destinationAccountId) }}</span>
                         </div>
                         <div v-else-if="item.cardId" class="flex items-center gap-1.5">
-                          <img v-if="getBankLogo(getCardBank(item.cardId))" :src="getBankLogo(getCardBank(item.cardId))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
+                          <img v-if="getBankLogo(getCardBank(item.cardId)) && !failedLogos[getBankLogo(getCardBank(item.cardId))]" :src="getBankLogo(getCardBank(item.cardId))" @error="onLogoError(getBankLogo(getCardBank(item.cardId)))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
                           <span v-else>💳</span>
                           <span>{{ getCardName(item.cardId) }}</span>
                         </div>
                         <div v-else class="flex items-center gap-1.5">
-                          <img v-if="getBankLogo(getAccountName(item.accountId))" :src="getBankLogo(getAccountName(item.accountId))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
+                          <img v-if="getBankLogo(getAccountName(item.accountId)) && !failedLogos[getBankLogo(getAccountName(item.accountId))]" :src="getBankLogo(getAccountName(item.accountId))" @error="onLogoError(getBankLogo(getAccountName(item.accountId)))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
                           <span v-else>🏦</span>
                           <span>{{ getAccountName(item.accountId) }}</span>
                         </div>
@@ -380,10 +428,12 @@
                     <td class="py-3 px-4 text-right font-bold whitespace-nowrap" :class="item.type === 'income' ? 'text-emerald-600' : item.type === 'expense' ? 'text-rose-600' : 'text-blue-600'">
                       {{ item.type === 'income' ? '+' : item.type === 'expense' ? '-' : '' }} {{ formatCurrency(item.amount) }}
                     </td>
-                    <td class="py-3 px-4 text-center flex items-center justify-end gap-2">
-                      <button v-if="item.status !== 'paid' && item.status !== 'received'" @click="markAsPaid(item)" class="text-emerald-500 hover:text-emerald-700 text-xs font-semibold transition">✓ Liquidar</button>
-                      <button @click="editTransaction(item)" class="text-blue-500 hover:text-blue-700 text-xs font-semibold transition">Editar</button>
-                      <button @click="deleteTransaction(item.id)" class="text-slate-400 hover:text-rose-500 p-1 transition"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                    <td class="py-3 px-4 text-center">
+                      <div class="flex items-center justify-end gap-2">
+                        <button v-if="item.status !== 'paid' && item.status !== 'received'" @click="markAsPaid(item)" class="text-emerald-500 hover:text-emerald-700 text-xs font-semibold transition whitespace-nowrap">✓ Liquidar</button>
+                        <button @click="editTransaction(item)" class="text-blue-500 hover:text-blue-700 text-xs font-semibold transition">Editar</button>
+                        <button @click="deleteTransaction(item.id)" class="text-slate-400 hover:text-rose-500 p-1 transition" title="Excluir"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                      </div>
                     </td>
                   </tr>
                   <tr v-if="filteredTransactions.length === 0"><td colspan="7" class="py-8 text-center text-sm text-slate-400">Nenhum lançamento encontrado para os filtros selecionados.</td></tr>
@@ -395,20 +445,45 @@
 
         <!-- ================= TAB: PARCELAMENTOS ================= -->
         <section v-if="currentTab === 'installments'" class="space-y-4">
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-white">Controle de Compras Parceladas</h2>
+              <p class="text-xs text-slate-500">Total restante exibido: <strong class="text-rose-500">{{ formatCurrency(filteredInstallmentSummaryList.reduce((s, i) => s + i.remainingAmount, 0)) }}</strong></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <div class="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
+                <button @click="installmentStatusFilter = 'active'" :class="['px-3 py-1 rounded-md font-semibold transition', installmentStatusFilter === 'active' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500']">Em andamento</button>
+                <button @click="installmentStatusFilter = 'completed'" :class="['px-3 py-1 rounded-md font-semibold transition', installmentStatusFilter === 'completed' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500']">Quitados</button>
+                <button @click="installmentStatusFilter = 'all'" :class="['px-3 py-1 rounded-md font-semibold transition', installmentStatusFilter === 'all' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500']">Todos</button>
+              </div>
+              <select v-model="installmentOwnerFilter" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-semibold">
+                <option value="all">Resp: Todos</option>
+                <option value="meu">Meu</option>
+                <option value="pais">Pais</option>
+              </select>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div v-for="inst in installmentSummaryList" :key="inst.id" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div v-for="inst in filteredInstallmentSummaryList" :key="inst.id" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
               <div>
-                <div class="flex justify-between items-start">
-                  <h3 class="font-bold text-slate-900 dark:text-white text-base">{{ inst.description }}</h3>
-                  <span class="text-xs px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-600 font-bold">{{ inst.paidCount }} / {{ inst.totalCount }} parcelas</span>
+                <div class="flex justify-between items-start gap-2">
+                  <div>
+                    <h3 class="font-bold text-slate-900 dark:text-white text-base">{{ inst.description }}</h3>
+                    <span v-if="inst.owner === 'pais'" class="inline-block mt-1 text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold border border-purple-500/20">👤 Pais</span>
+                  </div>
+                  <span :class="['text-xs px-2 py-0.5 rounded font-bold whitespace-nowrap', inst.remainingAmount === 0 ? 'bg-emerald-500/10 text-emerald-600' : 'bg-indigo-500/10 text-indigo-600']">{{ inst.paidCount }} / {{ inst.totalCount }} parcelas</span>
                 </div>
-                <p class="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
-                  Cartão: 
-                  <img v-if="getBankLogo(getCardBank(inst.cardId))" :src="getBankLogo(getCardBank(inst.cardId))" class="w-3.5 h-3.5 rounded-sm bg-white object-cover" alt="">
-                  {{ getCardName(inst.cardId) }}
+                <p class="text-xs text-slate-400 mt-2 flex items-center gap-1.5">
+                  Cartão:
+                  <img v-if="getBankLogo(getCardBank(inst.cardId)) && !failedLogos[getBankLogo(getCardBank(inst.cardId))]" :src="getBankLogo(getCardBank(inst.cardId))" @error="onLogoError(getBankLogo(getCardBank(inst.cardId)))" class="w-3.5 h-3.5 rounded-sm bg-white object-cover" alt="">
+                  <span class="text-slate-600 dark:text-slate-300 font-medium">{{ getCardName(inst.cardId) }}</span>
                 </p>
-                <div class="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden mt-4">
-                  <div class="bg-indigo-600 h-full rounded-full transition-all" :style="{ width: (inst.paidCount / inst.totalCount * 100) + '%' }"></div>
+                <p v-if="inst.lastDueDate" class="text-[11px] text-slate-400 mt-1">
+                  Última parcela: <strong class="text-slate-600 dark:text-slate-300">{{ formatDate(inst.lastDueDate) }}</strong> • Parcela ~{{ formatCurrency(inst.installmentAvg) }}
+                </p>
+                <div class="w-full bg-slate-100 dark:bg-slate-800 h-2.5 rounded-full overflow-hidden mt-3">
+                  <div :class="['h-full rounded-full transition-all', inst.remainingAmount === 0 ? 'bg-emerald-500' : 'bg-indigo-600']" :style="{ width: Math.min(100, (inst.paidCount / Math.max(1, inst.totalCount) * 100)) + '%' }"></div>
                 </div>
                 <div class="grid grid-cols-2 gap-2 mt-4 text-xs">
                   <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60"><span class="text-slate-400 block">Total Pago</span><span class="font-bold text-emerald-600">{{ formatCurrency(inst.paidAmount) }}</span></div>
@@ -416,12 +491,13 @@
                 </div>
               </div>
               <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-xs">
-                <button @click="deleteInstallmentGroup(inst.id)" class="text-rose-500 hover:underline">Excluir Todas</button>
+                <span class="text-slate-400">Total: <strong class="text-slate-700 dark:text-slate-200">{{ formatCurrency(inst.paidAmount + inst.remainingAmount) }}</strong></span>
+                <button @click="deleteInstallmentGroup(inst.id)" class="text-rose-500 hover:underline font-semibold">Excluir Todas</button>
               </div>
             </div>
-            
-            <div v-if="installmentSummaryList.length === 0" class="col-span-full py-8 text-center text-slate-500 text-sm">
-              Não existem compras parceladas ativas.
+
+            <div v-if="filteredInstallmentSummaryList.length === 0" class="col-span-full py-10 text-center text-slate-500 text-sm bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+              Nenhuma compra parcelada encontrada neste filtro.
             </div>
           </div>
         </section>
@@ -430,19 +506,19 @@
         <section v-if="currentTab === 'accounts'" class="space-y-6">
           <div>
             <div class="flex justify-between items-center mb-3">
-              <h3 class="text-base font-bold text-slate-900 dark:text-white">Contas & Carteiras</h3>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">Contas &amp; Carteiras</h3>
               <button @click="openModal('account')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">+ Nova Conta</button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div v-for="acc in accounts" :key="acc.id" class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-start gap-3 group relative">
                 <div class="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-white text-sm overflow-hidden shrink-0" :style="{ backgroundColor: acc.color || '#3b82f6' }">
-                  <img v-if="getBankLogo(acc.name)" :src="getBankLogo(acc.name)" class="w-full h-full object-cover p-1 bg-white" alt="">
+                  <img v-if="getBankLogo(acc.name) && !failedLogos[getBankLogo(acc.name)]" :src="getBankLogo(acc.name)" @error="onLogoError(getBankLogo(acc.name))" class="w-full h-full object-cover p-1 bg-white" alt="">
                   <span v-else class="text-xl">🏦</span>
                 </div>
                 <div class="flex-1 min-w-0">
                   <h4 class="font-bold text-sm truncate text-slate-900 dark:text-white">{{ acc.name }}</h4>
                   <p class="text-sm font-bold mt-1 mb-2" :class="acc.balance >= 0 ? 'text-slate-900 dark:text-white' : 'text-rose-600'">{{ formatCurrency(acc.balance) }}</p>
-                  <div class="flex gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div class="flex gap-3 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                     <button @click="editAccount(acc)" class="text-[10px] uppercase font-bold text-blue-500 hover:underline">Editar</button>
                     <button @click="deleteAccount(acc.id)" class="text-[10px] uppercase font-bold text-rose-500 hover:underline">Excluir</button>
                   </div>
@@ -453,35 +529,35 @@
 
           <div>
             <div class="flex justify-between items-center mb-3">
-              <h3 class="text-base font-bold text-slate-900 dark:text-white">Cartões de Crédito</h3>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">Cartões de Crédito <span class="text-xs font-normal text-slate-400">(Fatura de {{ currentMonthFormatted }})</span></h3>
               <button @click="openModal('card')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">+ Novo Cartão</button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div v-for="card in creditCards" :key="card.id" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between group relative">
                 <div>
-                  <div class="flex justify-between items-start">
-                    <div class="flex items-center gap-3">
-                      <div class="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700 bg-white">
-                        <img v-if="getBankLogo(card.bank)" :src="getBankLogo(card.bank)" class="w-full h-full object-cover p-1" alt="">
-                        <span v-else class="w-full h-full" :style="{ backgroundColor: card.color }"></span>
+                  <div class="flex justify-between items-start gap-2">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700 bg-white shrink-0">
+                        <img v-if="getBankLogo(card.bank) && !failedLogos[getBankLogo(card.bank)]" :src="getBankLogo(card.bank)" @error="onLogoError(getBankLogo(card.bank))" class="w-full h-full object-cover p-1" alt="">
+                        <span v-else class="w-full h-full flex items-center justify-center text-white text-xs font-bold" :style="{ backgroundColor: card.color || '#8b5cf6' }">{{ card.name.charAt(0).toUpperCase() }}</span>
                       </div>
-                      <div>
-                        <h4 class="font-bold text-base text-slate-900 dark:text-white">{{ card.name }}</h4>
-                        <p class="text-xs text-slate-400">{{ card.bank }}</p>
+                      <div class="min-w-0">
+                        <h4 class="font-bold text-base text-slate-900 dark:text-white truncate">{{ card.name }}</h4>
+                        <p class="text-xs text-slate-400 truncate">{{ card.bank }} • Venc. {{ formatDate(getCardCycleDates(card.id).due) }}</p>
                       </div>
                     </div>
-                    <div class="flex flex-col items-end gap-2">
+                    <div class="flex flex-col items-end gap-2 shrink-0">
                       <span class="text-xs px-2 py-0.5 rounded font-medium bg-slate-100 dark:bg-slate-800">Fecha dia {{ card.closingDay }}</span>
-                      <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div class="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         <button @click="editCard(card)" class="text-[10px] uppercase font-bold text-blue-500 hover:underline">Editar</button>
                         <button @click="deleteCard(card.id)" class="text-[10px] uppercase font-bold text-rose-500 hover:underline">Excluir</button>
                       </div>
                     </div>
                   </div>
-                  
+
                   <div class="mt-4">
                     <div class="flex justify-between text-xs text-slate-500 mb-1">
-                      <span>Fatura Atual Utilizada</span>
+                      <span>Fatura do Ciclo</span>
                       <span class="font-bold text-slate-900 dark:text-white">{{ formatCurrency(getCardSpent(card.id)) }}</span>
                     </div>
                     <div class="flex justify-between text-xs text-indigo-600 dark:text-indigo-400 mt-2 p-1.5 bg-indigo-50 dark:bg-indigo-900/20 rounded border border-indigo-100 dark:border-indigo-800/30">
@@ -492,6 +568,9 @@
                     </div>
                   </div>
                 </div>
+                <button @click="openCardReport(card.id)" class="mt-4 w-full py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 rounded-lg transition">
+                  Ver Extrato da Fatura →
+                </button>
               </div>
             </div>
           </div>
@@ -500,7 +579,7 @@
         <!-- ================= TAB: CATEGORIAS ================= -->
         <section v-if="currentTab === 'categories'" class="space-y-4">
           <div class="flex justify-between items-center mb-2">
-            <div><h2 class="text-base font-bold text-slate-900 dark:text-white">Classes & Categorias Financeiras</h2></div>
+            <div><h2 class="text-base font-bold text-slate-900 dark:text-white">Classes &amp; Categorias Financeiras</h2></div>
             <button @click="openModal('category')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition">+ Nova Categoria</button>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -510,9 +589,9 @@
               <div class="space-y-2">
                 <div v-for="cat in categories.filter(c => c.type === 'income')" :key="cat.id" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center text-sm group">
                   <span>{{ cat.icon }} {{ cat.name }}</span>
-                  <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button @click="editCategory(cat)" class="text-[10px] text-blue-500 hover:underline">Editar</button>
-                    <button @click="deleteCategory(cat.id)" class="text-[10px] text-rose-500 hover:underline">Excluir</button>
+                  <div class="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    <button @click="editCategory(cat)" class="text-[10px] text-blue-500 hover:underline font-semibold">Editar</button>
+                    <button @click="deleteCategory(cat.id)" class="text-[10px] text-rose-500 hover:underline font-semibold">Excluir</button>
                   </div>
                 </div>
                 <div v-if="categories.filter(c => c.type === 'income').length === 0" class="text-xs text-slate-500 text-center py-2">Sem categorias</div>
@@ -525,9 +604,9 @@
               <div class="space-y-2">
                 <div v-for="cat in categories.filter(c => c.type === 'fixed_expense')" :key="cat.id" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center text-sm group">
                   <span>{{ cat.icon }} {{ cat.name }}</span>
-                  <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button @click="editCategory(cat)" class="text-[10px] text-blue-500 hover:underline">Editar</button>
-                    <button @click="deleteCategory(cat.id)" class="text-[10px] text-rose-500 hover:underline">Excluir</button>
+                  <div class="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    <button @click="editCategory(cat)" class="text-[10px] text-blue-500 hover:underline font-semibold">Editar</button>
+                    <button @click="deleteCategory(cat.id)" class="text-[10px] text-rose-500 hover:underline font-semibold">Excluir</button>
                   </div>
                 </div>
                 <div v-if="categories.filter(c => c.type === 'fixed_expense').length === 0" class="text-xs text-slate-500 text-center py-2">Sem categorias</div>
@@ -540,9 +619,9 @@
               <div class="space-y-2">
                 <div v-for="cat in categories.filter(c => c.type === 'variable_expense')" :key="cat.id" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center text-sm group">
                   <span>{{ cat.icon }} {{ cat.name }}</span>
-                  <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button @click="editCategory(cat)" class="text-[10px] text-blue-500 hover:underline">Editar</button>
-                    <button @click="deleteCategory(cat.id)" class="text-[10px] text-rose-500 hover:underline">Excluir</button>
+                  <div class="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    <button @click="editCategory(cat)" class="text-[10px] text-blue-500 hover:underline font-semibold">Editar</button>
+                    <button @click="deleteCategory(cat.id)" class="text-[10px] text-rose-500 hover:underline font-semibold">Excluir</button>
                   </div>
                 </div>
                 <div v-if="categories.filter(c => c.type === 'variable_expense').length === 0" class="text-xs text-slate-500 text-center py-2">Sem categorias</div>
@@ -551,34 +630,79 @@
           </div>
         </section>
 
-        <!-- ================= TAB: RELATÓRIOS (FILTROS CLICÁVEIS E EXPORTAÇÃO PDF/PRINT) ================= -->
+        <!-- ================= TAB: RELATÓRIOS ================= -->
         <section v-if="currentTab === 'reports'" class="space-y-6">
           <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-            
+
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
               <div>
                 <h2 class="text-lg font-bold text-slate-900 dark:text-white">Extrato Detalhado da Fatura</h2>
                 <p class="text-sm text-slate-500">Mês de Referência: <span class="font-bold text-indigo-500">{{ currentMonthFormatted }}</span></p>
               </div>
               <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto no-print">
-                <select v-model="selectedReportCard" class="w-full sm:w-80 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm">
+                <select v-model="selectedReportCard" class="w-full sm:w-72 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm">
                   <option value="">Selecione um Cartão...</option>
                   <option value="all">💳 Todas as Faturas (Consolidado)</option>
                   <option v-for="c in creditCards" :key="c.id" :value="c.id">{{ c.name }} ({{ c.bank }})</option>
                 </select>
-                <!-- BOTÕES DE IMPRIMIR E PDF -->
-                <button v-if="selectedReportCard" @click="printReport" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 font-semibold" title="Imprimir Relatório">
+                <button v-if="selectedReportCard" @click="printReport" class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 font-semibold text-sm" title="Imprimir Relatório">
                   🖨️ <span class="sm:hidden lg:inline">Imprimir</span>
                 </button>
-                <button v-if="selectedReportCard" @click="exportPDF" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition shadow-md flex items-center justify-center gap-2 font-bold" title="Exportar para PDF">
-                  📄 PDF
+                <button v-if="selectedReportCard" @click="exportPDF" :disabled="isExportingPdf" class="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-lg transition shadow-md flex items-center justify-center gap-2 font-bold text-sm" title="Exportar para PDF">
+                  📄 {{ isExportingPdf ? 'Gerando...' : 'PDF' }}
                 </button>
               </div>
             </div>
 
-            <!-- ÁREA DO RELATÓRIO -->
+            <!-- BARRA DE CONCILIAÇÃO E BAIXA EM LOTE -->
+            <div v-if="selectedReportCard" class="mb-6 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 no-print">
+              <div class="flex flex-wrap items-center gap-3 text-xs w-full lg:w-auto">
+                <div class="flex items-center gap-2">
+                  <label class="font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">Fatura no Banco (R$):</label>
+                  <input v-model="bankInvoiceAmount" type="number" step="0.01" placeholder="Ex: 1250.00" class="w-32 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg px-2.5 py-1.5 text-sm font-semibold">
+                </div>
+                <div v-if="invoiceDifference !== null"
+                  :class="['px-3 py-1.5 rounded-lg font-bold border',
+                    Math.abs(invoiceDifference) < 0.005
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30']">
+                  <span v-if="Math.abs(invoiceDifference) < 0.005">✓ Bateu exato (R$ 0,00)</span>
+                  <span v-else>Diferença (Fluxo - Banco): {{ invoiceDifference > 0 ? '+' : '' }}{{ formatCurrency(invoiceDifference) }}</span>
+                </div>
+                <div class="text-slate-500 dark:text-slate-400">
+                  Conferidos: <strong class="text-emerald-600 dark:text-emerald-400">{{ reconciledStats.count }}/{{ filteredInvoiceTransactions.length }}</strong> ({{ formatCurrency(reconciledStats.amount) }})
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 w-full lg:w-auto justify-end">
+                <button v-if="pendingInvoiceStats.count > 0" @click="openPayInvoiceModal"
+                  class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition whitespace-nowrap">
+                  ✓ Pagar Fatura ({{ pendingInvoiceStats.count }} pend. • {{ formatCurrency(pendingInvoiceStats.amount) }})
+                </button>
+                <span v-else-if="filteredInvoiceTransactions.length > 0" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 text-xs font-bold">
+                  ✓ Fatura 100% Liquidada
+                </span>
+              </div>
+            </div>
+
+            <!-- ÁREA DO RELATÓRIO (CAPTURADA NO PDF E IMPRESSÃO) -->
             <div v-if="selectedReportCard" id="invoice-report-content" class="bg-white dark:bg-slate-900 rounded-xl p-2 sm:p-0">
-              <!-- Divisão de Custos da Fatura (BOTÕES CLICÁVEIS) -->
+
+              <!-- Cabeçalho exclusivo para PDF / Impressão -->
+              <div :class="['mb-5 pb-3 border-b border-slate-200', isExportingPdf ? 'block' : 'hidden print:block']">
+                <div class="flex justify-between items-end">
+                  <div>
+                    <h1 class="text-xl font-bold text-slate-900">{{ appName }} — Extrato de Fatura</h1>
+                    <p class="text-sm text-slate-600">{{ reportHeaderTitle }} • {{ currentMonthFormatted }}</p>
+                  </div>
+                  <div class="text-right text-xs text-slate-500">
+                    <p>Filtro: <strong>{{ invoiceFilter === 'all' ? 'Todos' : invoiceFilter === 'meu' ? 'Meu (Próprio)' : 'Meus Pais' }}</strong></p>
+                    <p>Emitido em {{ reportGeneratedAt }}</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Divisão de Custos da Fatura -->
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
                 <div @click="invoiceFilter = 'meu'" :class="['p-4 rounded-xl border transition cursor-pointer', invoiceFilter === 'meu' ? 'bg-indigo-50 dark:bg-indigo-900/40 border-indigo-500 ring-2 ring-indigo-500/50' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-indigo-400']">
                   <p class="text-xs text-slate-500 font-bold uppercase mb-1">Meu (Próprio)</p>
@@ -594,7 +718,7 @@
                 </div>
               </div>
 
-              <!-- Ajuste de Datas Específicas (oculto quando Todas as Faturas está ativo) -->
+              <!-- Ajuste de Datas Específicas -->
               <div v-if="selectedReportCard !== 'all'" class="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 p-4 rounded-xl mb-6 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div class="flex gap-6 text-sm">
                   <div>
@@ -606,7 +730,7 @@
                     <span class="font-bold text-slate-900 dark:text-white">{{ formatDate(currentInvoiceDetails.dueDate) }}</span>
                   </div>
                 </div>
-                <button @click="openInvoiceDateModal" class="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm transition no-print">
+                <button v-if="!isExportingPdf" @click="openInvoiceDateModal" class="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm transition no-print">
                   Ajustar Exceção de Datas
                 </button>
               </div>
@@ -616,19 +740,25 @@
                 <table class="w-full text-left text-sm">
                   <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                     <tr>
+                      <th v-if="!isExportingPdf" class="py-3 px-3 text-center no-print w-10" title="Conferido no extrato">Conf.</th>
                       <th class="py-3 px-4">Data</th>
                       <th v-if="selectedReportCard === 'all'" class="py-3 px-4">Cartão</th>
                       <th class="py-3 px-4">Descrição</th>
                       <th class="py-3 px-4">Responsável</th>
+                      <th class="py-3 px-4">Status</th>
                       <th class="py-3 px-4 text-right">Valor (R$)</th>
+                      <th v-if="!isExportingPdf" class="py-3 px-4 text-center no-print">Ações</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                    <tr v-for="item in filteredInvoiceTransactions" :key="item.id" class="hover:bg-slate-50/75 dark:hover:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800/50">
+                    <tr v-for="item in filteredInvoiceTransactions" :key="item.id" :class="['hover:bg-slate-50/75 dark:hover:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800/50 transition', item.reconciled && !isExportingPdf ? 'bg-emerald-500/5' : '']">
+                      <td v-if="!isExportingPdf" class="py-3 px-3 text-center no-print">
+                        <input type="checkbox" :checked="!!item.reconciled" @change="toggleReconciled(item)" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+                      </td>
                       <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">{{ formatDate(item.date) }}</td>
                       <td v-if="selectedReportCard === 'all'" class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         <div class="flex items-center gap-1.5">
-                          <img v-if="getBankLogo(getCardBank(item.cardId))" :src="getBankLogo(getCardBank(item.cardId))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
+                          <img v-if="getBankLogo(getCardBank(item.cardId)) && !failedLogos[getBankLogo(getCardBank(item.cardId))]" :src="getBankLogo(getCardBank(item.cardId))" @error="onLogoError(getBankLogo(getCardBank(item.cardId)))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
                           <span v-else>💳</span>
                           <span>{{ getCardName(item.cardId) }}</span>
                         </div>
@@ -643,44 +773,70 @@
                         <span v-if="item.owner === 'pais'" class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 font-bold border border-purple-500/20">👤 Pais</span>
                         <span v-else class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 font-bold border border-indigo-500/20">Meu</span>
                       </td>
+                      <td class="py-3 px-4 text-xs whitespace-nowrap">
+                        <span :class="['px-2 py-0.5 rounded-full font-medium text-[11px]', item.status === 'paid' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600']">{{ translateStatus(item.status) }}</span>
+                      </td>
                       <td class="py-3 px-4 text-right font-bold text-rose-600 whitespace-nowrap">{{ formatCurrency(item.amount) }}</td>
+                      <td v-if="!isExportingPdf" class="py-3 px-4 text-center no-print">
+                        <div class="flex items-center justify-end gap-2">
+                          <button v-if="item.status !== 'paid'" @click="markAsPaid(item)" class="text-emerald-500 hover:text-emerald-700 text-xs font-semibold transition" title="Liquidar">✓</button>
+                          <button @click="editTransaction(item)" class="text-blue-500 hover:text-blue-700 text-xs font-semibold transition">Editar</button>
+                          <button @click="deleteTransaction(item.id)" class="text-slate-400 hover:text-rose-500 transition" title="Excluir">✕</button>
+                        </div>
+                      </td>
                     </tr>
                     <tr v-if="filteredInvoiceTransactions.length === 0">
-                      <td :colspan="selectedReportCard === 'all' ? 5 : 4" class="py-6 text-center text-slate-500">Nenhum lançamento nesta fatura com este filtro.</td>
+                      <td :colspan="selectedReportCard === 'all' ? 8 : 7" class="py-6 text-center text-slate-500">Nenhum lançamento nesta fatura com este filtro.</td>
                     </tr>
                   </tbody>
+                  <tfoot v-if="filteredInvoiceTransactions.length > 0" class="bg-slate-50 dark:bg-slate-800/60 font-bold border-t border-slate-200 dark:border-slate-700">
+                    <tr>
+                      <td :colspan="(selectedReportCard === 'all' ? 5 : 4) + (isExportingPdf ? 0 : 1)" class="py-3 px-4 text-xs uppercase text-slate-500 text-right">Total Exibido ({{ filteredInvoiceTransactions.length }} itens)</td>
+                      <td class="py-3 px-4 text-right text-rose-600 whitespace-nowrap">{{ formatCurrency(displayedInvoiceTotal) }}</td>
+                      <td v-if="!isExportingPdf" class="no-print"></td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             </div>
           </div>
         </section>
 
+        </template>
       </main>
 
       <!-- ================= MODAL NOVA MOVIMENTAÇÃO ================= -->
-      <div v-if="activeModal === 'transaction'" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+      <div v-if="activeModal === 'transaction'" @click.self="closeActiveModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
         <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 overflow-y-auto max-h-[90vh]">
           <div class="flex justify-between items-center mb-4">
             <h3 class="text-lg font-bold text-slate-900 dark:text-white">{{ editingTransactionId ? 'Editar Movimentação' : 'Nova Movimentação' }}</h3>
-            <button @click="activeModal = null" class="text-slate-400 hover:text-slate-600">&times;</button>
+            <button @click="closeActiveModal" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
           </div>
 
           <div class="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-1 mb-4 text-xs font-semibold">
-            <button @click="txForm.type = 'expense'" :class="['flex-1 py-1.5 rounded-md transition', txForm.type === 'expense' ? 'bg-white dark:bg-slate-700 text-rose-600 shadow' : 'text-slate-500']">Despesa</button>
-            <button @click="txForm.type = 'income'" :class="['flex-1 py-1.5 rounded-md transition', txForm.type === 'income' ? 'bg-white dark:bg-slate-700 text-emerald-600 shadow' : 'text-slate-500']">Receita</button>
-            <button @click="txForm.type = 'transfer'" :class="['flex-1 py-1.5 rounded-md transition', txForm.type === 'transfer' ? 'bg-white dark:bg-slate-700 text-blue-600 shadow' : 'text-slate-500']">Transferência</button>
+            <button type="button" @click="txForm.type = 'expense'" :class="['flex-1 py-1.5 rounded-md transition', txForm.type === 'expense' ? 'bg-white dark:bg-slate-700 text-rose-600 shadow' : 'text-slate-500']">Despesa</button>
+            <button type="button" @click="txForm.type = 'income'" :class="['flex-1 py-1.5 rounded-md transition', txForm.type === 'income' ? 'bg-white dark:bg-slate-700 text-emerald-600 shadow' : 'text-slate-500']">Receita</button>
+            <button type="button" @click="txForm.type = 'transfer'" :class="['flex-1 py-1.5 rounded-md transition', txForm.type === 'transfer' ? 'bg-white dark:bg-slate-700 text-blue-600 shadow' : 'text-slate-500']">Transferência</button>
           </div>
 
           <form @submit.prevent="saveTransaction" class="space-y-3.5 text-xs">
             <div>
-              <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Descrição</label>
-              <input v-model="txForm.description" required type="text" list="suggestions-list" placeholder="Ex: MEI, Steam, Supermercado..." 
+              <div class="flex items-center justify-between mb-1">
+                <label class="block font-semibold text-slate-700 dark:text-slate-300">Descrição</label>
+                <span v-if="autoFillNotice" class="text-[10px] font-semibold text-indigo-500">✦ Autopreenchido do histórico</span>
+              </div>
+              <input ref="descriptionInputRef" v-model="txForm.description" @change="onDescriptionChange" required type="text" list="suggestions-list" placeholder="Ex: MEI, Steam, Supermercado..."
                 class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm text-slate-900 dark:text-slate-100">
               <datalist id="suggestions-list"><option v-for="desc in uniqueDescriptions" :key="desc" :value="desc"></option></datalist>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
-              <div><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Valor (R$)</label><input v-model.number="txForm.amount" required step="0.01" min="0.01" type="number" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"></div>
+              <div>
+                <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">
+                  {{ isInstallmentCheckbox && !editingTransactionId ? (txInstallmentValueMode === 'total' ? 'Valor Total (R$)' : 'Valor da Parcela (R$)') : 'Valor (R$)' }}
+                </label>
+                <input v-model.number="txForm.amount" required step="0.01" min="0.01" type="number" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm">
+              </div>
               <div><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Data</label><input v-model="txForm.date" required type="date" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"></div>
             </div>
 
@@ -692,20 +848,44 @@
                 </div>
                 <select v-model="txForm.categoryId" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"><option v-for="cat in availableCategories" :key="cat.id" :value="cat.id">{{ cat.name }}</option></select>
               </div>
-              <div><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Subgrupo</label><input v-model="txForm.subCategory" type="text" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"></div>
+              <div>
+                <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Subgrupo</label>
+                <input v-model="txForm.subCategory" type="text" list="subcategories-list" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm">
+                <datalist id="subcategories-list"><option v-for="sub in availableSubCategories" :key="sub" :value="sub"></option></datalist>
+              </div>
             </div>
 
             <div v-if="txForm.type !== 'transfer'"><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Responsável</label><select v-model="txForm.owner" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"><option value="meu">Meu (Próprio)</option><option value="pais">Meus Pais</option></select></div>
 
             <div v-if="txForm.type === 'expense'" class="grid grid-cols-2 gap-3">
               <div><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Método de Saída</label><select v-model="txPaymentMethod" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"><option value="account">Conta Bancária</option><option value="card">Cartão de Crédito</option></select></div>
-              <div v-if="txPaymentMethod === 'account'"><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Conta Selecionada</label><select v-model="txForm.accountId" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"><option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option></select></div>
-              <div v-if="txPaymentMethod === 'card'"><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Cartão Selecionado</label><select v-model="txForm.cardId" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"><option v-for="c in creditCards" :key="c.id" :value="c.id">{{ c.name }}</option></select></div>
+              <div v-if="txPaymentMethod === 'account'"><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Conta Selecionada</label><select v-model="txForm.accountId" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"><option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option></select></div>
+              <div v-if="txPaymentMethod === 'card'"><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Cartão Selecionado</label><select v-model="txForm.cardId" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"><option v-for="c in creditCards" :key="c.id" :value="c.id">{{ c.name }}</option></select></div>
             </div>
 
-            <div v-if="txForm.type === 'expense' && txPaymentMethod === 'card' && !editingTransactionId" class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl space-y-2 border border-slate-200 dark:border-slate-700 mt-3">
-              <div class="flex items-center justify-between"><span class="font-semibold text-slate-700 dark:text-slate-300">Compra Parcelada?</span><input type="checkbox" v-model="isInstallmentCheckbox" class="rounded text-indigo-600 focus:ring-indigo-500"></div>
-              <div v-if="isInstallmentCheckbox" class="pt-2"><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Número de Parcelas</label><input v-model.number="txInstallmentsCount" min="2" max="72" type="number" class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-sm"></div>
+            <div v-if="txForm.type === 'expense' && txPaymentMethod === 'card' && !editingTransactionId" class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl space-y-2.5 border border-slate-200 dark:border-slate-700 mt-3">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-700 dark:text-slate-300">Compra Parcelada?</span>
+                <input type="checkbox" v-model="isInstallmentCheckbox" class="rounded text-indigo-600 focus:ring-indigo-500">
+              </div>
+              <div v-if="isInstallmentCheckbox" class="pt-1 space-y-2.5">
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Nº de Parcelas</label>
+                    <input v-model.number="txInstallmentsCount" min="2" max="72" type="number" class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-sm">
+                  </div>
+                  <div>
+                    <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Valor informado é</label>
+                    <select v-model="txInstallmentValueMode" class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-sm">
+                      <option value="total">Valor Total</option>
+                      <option value="per_installment">Valor da Parcela</option>
+                    </select>
+                  </div>
+                </div>
+                <div v-if="installmentPreview" class="p-2 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-[11px] font-semibold">
+                  {{ installmentPreview }}
+                </div>
+              </div>
             </div>
 
             <div v-if="txForm.type !== 'transfer' && !editingTransactionId && !isInstallmentCheckbox" class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl space-y-2 border border-slate-200 dark:border-slate-700 mt-3">
@@ -719,18 +899,52 @@
               <div><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Destino</label><select v-model="txForm.destinationAccountId" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"><option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option></select></div>
             </div>
 
-            <div class="flex items-center justify-between pt-1"><label class="font-semibold text-slate-700 dark:text-slate-300">Já está pago/recebido?</label><input type="checkbox" v-model="txIsPaid" class="rounded text-indigo-600 focus:ring-indigo-500"></div>
+            <div v-if="txForm.type !== 'transfer'" class="flex items-center justify-between pt-1"><label class="font-semibold text-slate-700 dark:text-slate-300">Já está pago/recebido?</label><input type="checkbox" v-model="txIsPaid" class="rounded text-indigo-600 focus:ring-indigo-500"></div>
 
-            <div class="flex justify-end gap-2 pt-4">
-              <button @click="activeModal = null" type="button" class="px-4 py-2 rounded-lg text-slate-600">Cancelar</button>
-              <button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg font-semibold shadow-md">Salvar</button>
+            <div class="flex flex-wrap justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+              <button @click="closeActiveModal" type="button" class="px-4 py-2 rounded-lg text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">Cancelar</button>
+              <button v-if="!editingTransactionId" type="submit" @click="keepModalOpenAfterSave = true" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-indigo-600 dark:text-indigo-400 rounded-lg font-semibold border border-slate-200 dark:border-slate-700 transition">Salvar e Novo</button>
+              <button type="submit" @click="keepModalOpenAfterSave = false" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold shadow-md transition">Salvar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ================= MODAL PAGAR FATURA EM LOTE ================= -->
+      <div v-if="activeModal === 'pay_invoice'" @click.self="closeActiveModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6">
+          <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Pagar Fatura em Lote</h3>
+          <p class="text-xs text-slate-500 mb-4">{{ reportHeaderTitle }} • {{ currentMonthFormatted }} ({{ invoiceFilter === 'all' ? 'Todos' : invoiceFilter === 'meu' ? 'Meu' : 'Pais' }})</p>
+
+          <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 mb-4 flex justify-between items-center">
+            <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">{{ pendingInvoiceStats.count }} lançamentos pendentes</span>
+            <span class="text-lg font-bold text-emerald-600 dark:text-emerald-400">{{ formatCurrency(pendingInvoiceStats.amount) }}</span>
+          </div>
+
+          <form @submit.prevent="confirmPayInvoice" class="space-y-4 text-xs">
+            <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+              <span class="font-semibold text-slate-700 dark:text-slate-200">Descontar valor de uma conta bancária?</span>
+              <input type="checkbox" v-model="payInvoiceForm.deductFromAccount" class="rounded text-indigo-600">
+            </label>
+
+            <div v-if="payInvoiceForm.deductFromAccount">
+              <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Conta para débito</label>
+              <select v-model="payInvoiceForm.accountId" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm">
+                <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }} ({{ formatCurrency(acc.balance) }})</option>
+              </select>
+              <p class="text-[11px] text-slate-400 mt-1.5">Atualiza apenas o saldo da conta sem duplicar as despesas nos gráficos.</p>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" @click="closeActiveModal" class="px-4 py-2 text-slate-500">Cancelar</button>
+              <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold shadow-md">Confirmar Pagamento</button>
             </div>
           </form>
         </div>
       </div>
 
       <!-- ================= AVISO DE EDIÇÃO DE PARCELA ================= -->
-      <div v-if="activeModal === 'installment_prompt'" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+      <div v-if="activeModal === 'installment_prompt'" @click.self="activeModal = 'transaction'" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
         <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 text-center">
           <div class="w-16 h-16 mx-auto rounded-full bg-amber-500/20 text-amber-500 flex items-center justify-center mb-4">
             <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
@@ -746,11 +960,13 @@
       </div>
 
       <!-- Modais Adicionais -->
-      <div v-if="activeModal === 'category'" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"><div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6"><form @submit.prevent="saveCategory" class="space-y-4 text-sm"><h3 class="text-lg font-bold">{{ editingCategoryId ? 'Editar Categoria' : 'Nova Categoria' }}</h3><div><label class="block font-semibold mb-1">Nome da Categoria</label><input v-model="categoryForm.name" required type="text" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div><label class="block font-semibold mb-1">Tipo</label><select v-model="categoryForm.type" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"><option value="income">Receita</option><option value="fixed_expense">Custo Fixo</option><option value="variable_expense">Custo Variável</option></select></div><div><label class="block font-semibold mb-1">Ícone</label><input v-model="categoryForm.icon" type="text" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div class="flex justify-end gap-2 pt-4"><button @click="closeCategoryModal" type="button" class="px-4 py-2 text-slate-600">Cancelar</button><button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg">Salvar</button></div></form></div></div>
-      <div v-if="activeModal === 'account'" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"><div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6"><form @submit.prevent="saveAccount" class="space-y-4 text-sm"><h3 class="text-lg font-bold">{{ editingAccountId ? 'Editar Conta' : 'Nova Conta' }}</h3><div><label class="block font-semibold mb-1">Nome</label><input v-model="accountForm.name" required type="text" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div class="grid grid-cols-2 gap-3"><div><label class="block font-semibold mb-1">Tipo</label><select v-model="accountForm.type" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"><option value="checking">Corrente</option><option value="savings">Poupança</option></select></div><div><label class="block font-semibold mb-1">Cor</label><input v-model="accountForm.color" type="color" class="w-full h-[42px] rounded border border-slate-200"></div></div><div><label class="block font-semibold mb-1">Saldo Inicial</label><input v-model.number="accountForm.balance" required step="0.01" type="number" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div class="flex justify-end gap-2 pt-4"><button @click="activeModal = null" type="button" class="px-4 py-2 text-slate-600">Cancelar</button><button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg">Salvar</button></div></form></div></div>
-      <div v-if="activeModal === 'card'" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"><div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6"><form @submit.prevent="saveCard" class="space-y-4 text-sm"><h3 class="text-lg font-bold">{{ editingCardId ? 'Editar Cartão' : 'Novo Cartão' }}</h3><div class="grid grid-cols-2 gap-3"><div><label class="block font-semibold mb-1">Apelido</label><input v-model="cardForm.name" required type="text" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div><label class="block font-semibold mb-1">Banco</label><input v-model="cardForm.bank" required type="text" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div></div><div class="grid grid-cols-2 gap-3"><div><label class="block font-semibold mb-1">Fechamento</label><input v-model.number="cardForm.closingDay" required min="1" max="31" type="number" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div><label class="block font-semibold mb-1">Vencimento</label><input v-model.number="cardForm.dueDay" required min="1" max="31" type="number" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div></div><div><label class="block font-semibold mb-1">Cor</label><input v-model="cardForm.color" type="color" class="w-full h-[42px] rounded border border-slate-200"></div><div class="flex justify-end gap-2 pt-4"><button @click="activeModal = null" type="button" class="px-4 py-2 text-slate-600">Cancelar</button><button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg">Salvar</button></div></form></div></div>
-      
-      <div v-if="activeModal === 'invoice_dates'" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"><div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6"><form @submit.prevent="saveInvoiceDates" class="space-y-4 text-sm"><h3 class="text-lg font-bold text-slate-900 dark:text-white">Ajustar Datas Específicas</h3><p class="text-xs text-slate-500 mb-4">Apenas para a fatura de {{ currentMonthFormatted }}.</p><div><label class="block font-semibold mb-1">Fechamento</label><input v-model="invoiceDateForm.closingDate" required type="date" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div><label class="block font-semibold mb-1">Vencimento</label><input v-model="invoiceDateForm.dueDate" required type="date" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div class="flex justify-end gap-2 pt-4"><button @click="activeModal = null" type="button" class="px-4 py-2 text-slate-600">Cancelar</button><button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg">Salvar Exceção</button></div></form></div></div>
+      <div v-if="activeModal === 'category'" @click.self="closeCategoryModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"><div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6"><form @submit.prevent="saveCategory" class="space-y-4 text-sm"><h3 class="text-lg font-bold">{{ editingCategoryId ? 'Editar Categoria' : 'Nova Categoria' }}</h3><div><label class="block font-semibold mb-1">Nome da Categoria</label><input v-model="categoryForm.name" required type="text" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div><label class="block font-semibold mb-1">Tipo</label><select v-model="categoryForm.type" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"><option value="income">Receita</option><option value="fixed_expense">Custo Fixo</option><option value="variable_expense">Custo Variável</option></select></div><div><label class="block font-semibold mb-1">Ícone</label><input v-model="categoryForm.icon" type="text" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div class="flex justify-end gap-2 pt-4"><button @click="closeCategoryModal" type="button" class="px-4 py-2 text-slate-600">Cancelar</button><button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg">Salvar</button></div></form></div></div>
+
+      <div v-if="activeModal === 'account'" @click.self="closeActiveModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"><div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6"><form @submit.prevent="saveAccount" class="space-y-4 text-sm"><h3 class="text-lg font-bold">{{ editingAccountId ? 'Editar Conta' : 'Nova Conta' }}</h3><div><label class="block font-semibold mb-1">Nome</label><input v-model="accountForm.name" required type="text" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div class="grid grid-cols-2 gap-3"><div><label class="block font-semibold mb-1">Tipo</label><select v-model="accountForm.type" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"><option value="checking">Corrente</option><option value="savings">Poupança</option></select></div><div><label class="block font-semibold mb-1">Cor</label><input v-model="accountForm.color" type="color" class="w-full h-[42px] rounded border border-slate-200"></div></div><div><label class="block font-semibold mb-1">Saldo Atual / Inicial</label><input v-model.number="accountForm.balance" required step="0.01" type="number" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div class="flex justify-end gap-2 pt-4"><button @click="closeActiveModal" type="button" class="px-4 py-2 text-slate-600">Cancelar</button><button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg">Salvar</button></div></form></div></div>
+
+      <div v-if="activeModal === 'card'" @click.self="closeActiveModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"><div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6"><form @submit.prevent="saveCard" class="space-y-4 text-sm"><h3 class="text-lg font-bold">{{ editingCardId ? 'Editar Cartão' : 'Novo Cartão' }}</h3><div class="grid grid-cols-2 gap-3"><div><label class="block font-semibold mb-1">Apelido</label><input v-model="cardForm.name" required type="text" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div><label class="block font-semibold mb-1">Banco</label><input v-model="cardForm.bank" required type="text" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div></div><div class="grid grid-cols-2 gap-3"><div><label class="block font-semibold mb-1">Fechamento</label><input v-model.number="cardForm.closingDay" required min="1" max="31" type="number" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div><label class="block font-semibold mb-1">Vencimento</label><input v-model.number="cardForm.dueDay" required min="1" max="31" type="number" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div></div><div><label class="block font-semibold mb-1">Cor</label><input v-model="cardForm.color" type="color" class="w-full h-[42px] rounded border border-slate-200"></div><div class="flex justify-end gap-2 pt-4"><button @click="closeActiveModal" type="button" class="px-4 py-2 text-slate-600">Cancelar</button><button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg">Salvar</button></div></form></div></div>
+
+      <div v-if="activeModal === 'invoice_dates'" @click.self="closeActiveModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"><div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6"><form @submit.prevent="saveInvoiceDates" class="space-y-4 text-sm"><h3 class="text-lg font-bold text-slate-900 dark:text-white">Ajustar Datas Específicas</h3><p class="text-xs text-slate-500 mb-4">Apenas para a fatura de {{ currentMonthFormatted }}.</p><div><label class="block font-semibold mb-1">Fechamento</label><input v-model="invoiceDateForm.closingDate" required type="date" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div><label class="block font-semibold mb-1">Vencimento</label><input v-model="invoiceDateForm.dueDate" required type="date" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 rounded-lg"></div><div class="flex justify-end gap-2 pt-4"><button @click="closeActiveModal" type="button" class="px-4 py-2 text-slate-600">Cancelar</button><button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg">Salvar Exceção</button></div></form></div></div>
     </div>
   </div>
 
@@ -771,32 +987,50 @@
     const auth = firebase.auth();
     // ==================================================================
 
-    const { createApp, ref, computed, watch, onMounted, nextTick } = Vue;
+    const { createApp, ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } = Vue;
 
     createApp({
       setup() {
         const appName = ref('Fluxo');
         const appIcon = ref('https://cdn-icons-png.flaticon.com/512/5501/5501375.png');
 
+        const getPref = (key, fallback) => {
+          try { const v = localStorage.getItem(key); return v !== null ? v : fallback; } catch { return fallback; }
+        };
+        const setPref = (key, val) => {
+          try { localStorage.setItem(key, val); } catch {}
+        };
+
         const isAuthenticated = ref(false);
         const isLoggingIn = ref(false);
+        const isLoadingData = ref(false);
+        const isSaving = ref(false);
         const loginEmail = ref('');
         const loginPassword = ref('');
         const loginError = ref('');
 
-        const isDark = ref(true);
+        const toasts = ref([]);
+        const showToast = (message, type = 'info', duration = 3500) => {
+          const id = Date.now() + Math.random();
+          toasts.value.push({ id, message, type });
+          setTimeout(() => dismissToast(id), duration);
+        };
+        const dismissToast = (id) => {
+          toasts.value = toasts.value.filter(t => t.id !== id);
+        };
+
+        const isDark = ref(getPref('fluxo_theme', 'dark') === 'dark');
         const currentTab = ref('dashboard');
-        const currentDate = ref(new Date()); 
+        const currentDate = ref(new Date());
         const activeModal = ref(null);
         const previousModal = ref(null);
+        const descriptionInputRef = ref(null);
 
-        // Filtros do Dashboard
-        const dashboardViewMode = ref('month'); // 'month' ou 'invoice'
-        const dashboardOwner = ref('all');      // 'all', 'meu', 'pais'
+        const dashboardViewMode = ref(getPref('fluxo_dash_view', 'month'));
+        const dashboardOwner = ref(getPref('fluxo_dash_owner', 'all'));
 
-        // Filtros de Lançamentos
         const searchQuery = ref('');
-        const filterViewMode = ref('month'); // 'month' (Mês Calendário) ou 'invoice' (Ciclo da Fatura)
+        const filterViewMode = ref(getPref('fluxo_tx_view', 'month'));
         const filterType = ref('all');
         const filterCategory = ref('all');
         const filterSubCategory = ref('all');
@@ -805,27 +1039,38 @@
         const filterInstallment = ref('all');
         const filterCard = ref('all');
 
+        const sortKey = ref('date');
+        const sortDir = ref('desc');
+
+        const installmentStatusFilter = ref('active');
+        const installmentOwnerFilter = ref('all');
+
         const txPaymentMethod = ref('card');
         const isInstallmentCheckbox = ref(false);
         const txInstallmentsCount = ref(12);
+        const txInstallmentValueMode = ref('total');
         const isRecurringCheckbox = ref(false);
         const recurringCount = ref(12);
         const editingTransactionId = ref(null);
         const txIsPaid = ref(false);
-        
+        const keepModalOpenAfterSave = ref(false);
+        const autoFillNotice = ref(false);
+
         const txForm = ref({ description: '', amount: null, date: new Date().toISOString().split('T')[0], type: 'expense', categoryId: '', subCategory: '', owner: 'meu', accountId: '', cardId: '', destinationAccountId: '' });
         const categoryForm = ref({ name: '', type: 'variable_expense', icon: '📌' });
-        const accountForm = ref({ name: '', type: 'checking', balance: null, color: '#3b82f6' }); 
-        const cardForm = ref({ name: '', bank: '', closingDay: null, dueDay: null, color: '#8b5cf6' }); 
+        const accountForm = ref({ name: '', type: 'checking', balance: null, color: '#3b82f6' });
+        const cardForm = ref({ name: '', bank: '', closingDay: null, dueDay: null, color: '#8b5cf6' });
 
         const editingCategoryId = ref(null);
         const editingAccountId = ref(null);
         const editingCardId = ref(null);
 
         const invoiceFilter = ref('all');
-
-        const selectedReportCard = ref('');
+        const selectedReportCard = ref(getPref('fluxo_report_card', ''));
         const invoiceDateForm = ref({ closingDate: '', dueDate: '' });
+        const bankInvoiceAmount = ref('');
+        const isExportingPdf = ref(false);
+        const payInvoiceForm = ref({ deductFromAccount: false, accountId: '' });
 
         const tabs = [
           { id: 'dashboard', name: 'Dashboard' },
@@ -841,8 +1086,14 @@
         const categories = ref([]);
         const transactions = ref([]);
         const installments = ref([]);
-        const invoiceExceptions = ref({}); 
+        const invoiceExceptions = ref({});
 
+        const failedLogos = reactive({});
+        const onLogoError = (url) => { if (url) failedLogos[url] = true; };
+
+        let activeDataRef = null;
+
+        // ================= AUTENTICAÇÃO =================
         const parseAuthError = (error) => {
           console.error("Detalhes do erro Firebase:", error);
           const code = error.code || '';
@@ -889,34 +1140,68 @@
         };
 
         const handleLogout = async () => {
-          try { await auth.signOut(); accounts.value = []; categories.value = []; transactions.value = []; installments.value = []; invoiceExceptions.value = {}; } catch (error) {}
+          try {
+            if (activeDataRef) {
+              activeDataRef.off();
+              activeDataRef = null;
+            }
+            await auth.signOut();
+            accounts.value = [];
+            creditCards.value = [];
+            categories.value = [];
+            transactions.value = [];
+            installments.value = [];
+            invoiceExceptions.value = {};
+          } catch (error) {
+            showToast('Erro ao sair da conta.', 'error');
+          }
         };
 
-        const uniqueDescriptions = computed(() => {
-          const descriptionsSet = new Set();
-          transactions.value.forEach(t => { if (t.description && t.description.trim() !== '') descriptionsSet.add(t.description.trim()); });
-          return Array.from(descriptionsSet).sort();
-        });
-
+        // ================= UTILITÁRIOS =================
+        const round2 = (n) => Number((Number(n) || 0).toFixed(2));
         const formatCurrency = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
         const formatDate = (dateStr) => { if (!dateStr) return ''; const [y, m, d] = dateStr.split('-'); return `${d}/${m}/${y}`; };
+
+        const addMonthsSafe = (dateStr, monthsToAdd) => {
+          const [y, m, d] = dateStr.split('-').map(Number);
+          const totalMonths = (m - 1) + monthsToAdd;
+          const targetY = y + Math.floor(totalMonths / 12);
+          const targetM = ((totalMonths % 12) + 12) % 12;
+          const maxDay = new Date(targetY, targetM + 1, 0).getDate();
+          const safeDay = Math.min(d, maxDay);
+          return `${targetY}-${String(targetM + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+        };
 
         const currentMonthFormatted = computed(() => {
           const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
           return `${months[currentDate.value.getMonth()]} ${currentDate.value.getFullYear()}`;
         });
 
+        const currentMonthKey = computed(() => {
+          const y = currentDate.value.getFullYear();
+          const m = String(currentDate.value.getMonth() + 1).padStart(2, '0');
+          return `${y}-${m}`;
+        });
+
         const changeMonth = (delta) => {
-          const newDate = new Date(currentDate.value);
-          newDate.setMonth(newDate.getMonth() + delta);
-          currentDate.value = newDate;
+          currentDate.value = new Date(currentDate.value.getFullYear(), currentDate.value.getMonth() + delta, 1);
           nextTick(() => renderCharts());
+        };
+
+        const goToCurrentMonth = () => {
+          currentDate.value = new Date();
+          nextTick(() => renderCharts());
+        };
+
+        const applyTheme = () => {
+          if (isDark.value) document.documentElement.classList.add('dark');
+          else document.documentElement.classList.remove('dark');
         };
 
         const toggleTheme = () => {
           isDark.value = !isDark.value;
-          if (isDark.value) document.documentElement.classList.add('dark');
-          else document.documentElement.classList.remove('dark');
+          setPref('fluxo_theme', isDark.value ? 'dark' : 'light');
+          applyTheme();
           nextTick(() => renderCharts());
         };
 
@@ -932,9 +1217,16 @@
           if (text.includes('caixa')) return 'https://logospng.org/download/caixa-economica-federal/logo-caixa-economica-federal-icon-2048.png';
           if (text.includes('c6')) return 'https://logospng.org/download/c6-bank/logo-c6-bank-icon-2048.png';
           if (text.includes('xp')) return 'https://logospng.org/download/xp-investimentos/logo-xp-investimentos-icon-2048.png';
+          if (text.includes('mercado pago') || text.includes('mercadopago')) return 'https://logospng.org/download/mercado-pago/logo-mercado-pago-icone-1024.png';
+          if (text.includes('picpay')) return 'https://logospng.org/download/picpay/logo-picpay-icon-1024.png';
+          if (text.includes('btg')) return 'https://logospng.org/download/btg-pactual/logo-btg-pactual-icon-1024.png';
+          if (text.includes('pagbank') || text.includes('pagseguro')) return 'https://logospng.org/download/pagbank/logo-pagbank-icon-1024.png';
+          if (text.includes('sicredi')) return 'https://logospng.org/download/sicredi/logo-sicredi-icon-1024.png';
+          if (text.includes('sicoob')) return 'https://logospng.org/download/sicoob/logo-sicoob-icon-1024.png';
           return null;
         };
 
+        // ================= FIREBASE STORAGE =================
         const recoverMissingInstallments = () => {
           let madeChanges = false;
           const existingInstallmentIds = new Set(installments.value.map(i => i.id));
@@ -949,69 +1241,106 @@
             if (!existingInstallmentIds.has(instId)) {
               txs.sort((a, b) => (a.installmentCurrent || 1) - (b.installmentCurrent || 1));
               const firstTx = txs[0];
-              const totalAmount = txs.reduce((sum, t) => sum + Number(t.amount), 0);
+              const totalAmount = round2(txs.reduce((sum, t) => sum + Number(t.amount), 0));
               const totalCount = firstTx.installmentTotal || txs.length;
               const baseDesc = firstTx.description.replace(/\s\(\d+\/\d+\)$/, '');
-              installments.value.push({ id: instId, description: baseDesc, totalAmount: totalAmount, installmentsCount: totalCount, cardId: firstTx.cardId, categoryId: firstTx.categoryId, firstDueDate: firstTx.date });
+              installments.value.push({ id: instId, description: baseDesc, totalAmount, installmentsCount: totalCount, cardId: firstTx.cardId, categoryId: firstTx.categoryId, firstDueDate: firstTx.date });
               madeChanges = true;
             }
           }
-          if (madeChanges) { saveToStorage(); }
+          if (madeChanges) saveToStorage();
         };
 
         const initializeStorage = () => {
           document.getElementById('dynamic-title').innerText = appName.value + ' — Controle Pessoal';
-          const dataRef = db.ref('fluxoData');
-          dataRef.on('value', (snapshot) => {
+          if (activeDataRef) activeDataRef.off();
+          isLoadingData.value = true;
+          activeDataRef = db.ref('fluxoData');
+          activeDataRef.on('value', (snapshot) => {
             const data = snapshot.val();
             if (data) {
-              accounts.value = data.accounts || []; 
-              creditCards.value = data.creditCards || [];
-              categories.value = data.categories || []; 
-              transactions.value = data.transactions || [];
-              installments.value = data.installments || [];
+              accounts.value = Array.isArray(data.accounts) ? data.accounts : Object.values(data.accounts || {});
+              creditCards.value = Array.isArray(data.creditCards) ? data.creditCards : Object.values(data.creditCards || {});
+              categories.value = Array.isArray(data.categories) ? data.categories : Object.values(data.categories || {});
+              transactions.value = Array.isArray(data.transactions) ? data.transactions : Object.values(data.transactions || {});
+              installments.value = Array.isArray(data.installments) ? data.installments : Object.values(data.installments || {});
               invoiceExceptions.value = data.invoiceExceptions || {};
               recoverMissingInstallments();
             }
+            isLoadingData.value = false;
             nextTick(() => renderCharts());
-          }, (error) => { console.error("Erro ao carregar dados do Firebase:", error); });
+          }, (error) => {
+            console.error("Erro ao carregar dados do Firebase:", error);
+            isLoadingData.value = false;
+            showToast('Erro ao carregar dados do Firebase. Verifique permissão ou conexão.', 'error', 5000);
+          });
         };
 
-        const saveToStorage = async () => {
-          const payload = { accounts: accounts.value, creditCards: creditCards.value, categories: categories.value, transactions: transactions.value, installments: installments.value, invoiceExceptions: invoiceExceptions.value };
-          try { await db.ref('fluxoData').set(payload); } catch (e) {}
+        const saveToStorage = async (successMsg = '') => {
+          isSaving.value = true;
+          const rawPayload = {
+            accounts: accounts.value,
+            creditCards: creditCards.value,
+            categories: categories.value,
+            transactions: transactions.value,
+            installments: installments.value,
+            invoiceExceptions: invoiceExceptions.value
+          };
+          const cleanPayload = JSON.parse(JSON.stringify(rawPayload));
+          try {
+            await db.ref('fluxoData').set(cleanPayload);
+            if (successMsg) showToast(successMsg, 'success');
+          } catch (e) {
+            console.error('Erro ao salvar no Firebase:', e);
+            showToast('Falha ao salvar no Firebase! Verifique sua conexão.', 'error', 5000);
+          } finally {
+            isSaving.value = false;
+          }
         };
 
-        // Função para descobrir a data de fechamento ou vencimento de qualquer cartão em qualquer mês
+        // ================= CICLO DE FATURA =================
         const getDateStr = (cardId, year, month, type) => {
-          const periodKey = `${cardId}_${year}-${String(month+1).padStart(2,'0')}`;
+          const periodKey = `${cardId}_${year}-${String(month + 1).padStart(2, '0')}`;
           const exc = invoiceExceptions.value[periodKey];
           if (exc && exc[type]) return exc[type];
           const card = creditCards.value.find(c => c.id === cardId);
-          const day = card ? (type === 'closingDate' ? card.closingDay : card.dueDay) : 1;
-          return `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+          const rawDay = card ? (Number(type === 'closingDate' ? card.closingDay : card.dueDay) || 1) : 1;
+          const maxDay = new Date(year, month + 1, 0).getDate();
+          const safeDay = Math.min(Math.max(rawDay, 1), maxDay);
+          return `${year}-${String(month + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
         };
 
-        // Verifica se um lançamento pertence ao Ciclo da Fatura de um mês/ano específico
-        const isTransactionInInvoiceForMonth = (t, targetY, targetM) => {
-          if (!t.cardId || t.type !== 'expense') return false;
+        const getCardCycleDates = (cardId, targetY = currentDate.value.getFullYear(), targetM = currentDate.value.getMonth()) => {
           let prevY = targetY;
           let prevM = targetM - 1;
           if (prevM < 0) { prevM = 11; prevY--; }
-          const prevClosingStr = getDateStr(t.cardId, prevY, prevM, 'closingDate');
-          const currClosingStr = getDateStr(t.cardId, targetY, targetM, 'closingDate');
-          return t.date >= prevClosingStr && t.date < currClosingStr;
+          return {
+            start: getDateStr(cardId, prevY, prevM, 'closingDate'),
+            end: getDateStr(cardId, targetY, targetM, 'closingDate'),
+            due: getDateStr(cardId, targetY, targetM, 'dueDate')
+          };
         };
 
-        // Verifica se um lançamento pertence ao Ciclo da Fatura do mês selecionado no topo
+        const isTransactionInInvoiceForMonth = (t, targetY, targetM) => {
+          if (!t.cardId || t.type !== 'expense') return false;
+          const { start, end } = getCardCycleDates(t.cardId, targetY, targetM);
+          return t.date >= start && t.date < end;
+        };
+
         const isTransactionInCurrentInvoice = (t) => {
           return isTransactionInInvoiceForMonth(t, currentDate.value.getFullYear(), currentDate.value.getMonth());
         };
 
-        // Retorna os lançamentos de um mês/ano conforme o modo (Mês Calendário ou Ciclo da Fatura) e Responsável
+        // ================= DASHBOARD =================
         const getDashboardTransactionsForMonth = (targetY, targetM) => {
           const baseList = dashboardViewMode.value === 'invoice'
-            ? transactions.value.filter(t => isTransactionInInvoiceForMonth(t, targetY, targetM))
+            ? transactions.value.filter(t => {
+                if (t.cardId && t.type === 'expense') {
+                  return isTransactionInInvoiceForMonth(t, targetY, targetM);
+                }
+                const dt = new Date(t.date + 'T00:00:00');
+                return dt.getFullYear() === targetY && dt.getMonth() === targetM;
+              })
             : transactions.value.filter(t => {
                 const dt = new Date(t.date + 'T00:00:00');
                 return dt.getFullYear() === targetY && dt.getMonth() === targetM;
@@ -1021,223 +1350,459 @@
           return baseList.filter(t => (t.owner || 'meu') === dashboardOwner.value);
         };
 
-        // Lançamentos do Dashboard para o mês atual
         const dashboardTransactions = computed(() => {
           return getDashboardTransactionsForMonth(currentDate.value.getFullYear(), currentDate.value.getMonth());
         });
 
-        // Métricas do Dashboard (respeitando filtros de Visão e Responsável)
         const dashboardMetrics = computed(() => {
           let incomeRealized = 0, incomePending = 0, expenseRealized = 0, expensePending = 0;
           dashboardTransactions.value.forEach(t => {
+            const val = Number(t.amount) || 0;
             if (t.type === 'income') {
-              if (t.status === 'received' || t.status === 'paid') incomeRealized += Number(t.amount);
-              else incomePending += Number(t.amount);
+              if (t.status === 'received' || t.status === 'paid') incomeRealized += val;
+              else incomePending += val;
             } else if (t.type === 'expense') {
-              if (t.status === 'paid') expenseRealized += Number(t.amount);
-              else expensePending += Number(t.amount);
+              if (t.status === 'paid') expenseRealized += val;
+              else expensePending += val;
             }
           });
-          const totalIncome = incomeRealized + incomePending;
-          const totalExpense = expenseRealized + expensePending;
-          const netSavings = totalIncome - totalExpense;
-          return { incomeRealized, incomePending, expenseRealized, expensePending, totalIncome, totalExpense, netSavings };
+          const totalIncome = round2(incomeRealized + incomePending);
+          const totalExpense = round2(expenseRealized + expensePending);
+          const netSavings = round2(totalIncome - totalExpense);
+          const savingsRate = totalIncome > 0 ? (netSavings / totalIncome) * 100 : 0;
+          return {
+            incomeRealized: round2(incomeRealized),
+            incomePending: round2(incomePending),
+            expenseRealized: round2(expenseRealized),
+            expensePending: round2(expensePending),
+            totalIncome,
+            totalExpense,
+            netSavings,
+            savingsRate
+          };
         });
 
-        // Resumo por cartão no Dashboard (quando no modo Ciclo da Fatura)
+        const totalAccountsBalance = computed(() => round2(accounts.value.reduce((acc, curr) => acc + (Number(curr.balance) || 0), 0)));
+        const projectedMonthEndBalance = computed(() => round2(totalAccountsBalance.value + dashboardMetrics.value.incomePending - dashboardMetrics.value.expensePending));
+
+        const totalFutureInstallmentsAmount = computed(() => {
+          return round2(transactions.value
+            .filter(t => t.installmentId && (t.status === 'pending' || t.status === 'overdue') && (dashboardOwner.value === 'all' || (t.owner || 'meu') === dashboardOwner.value))
+            .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0));
+        });
+
         const dashboardCardsSummary = computed(() => {
           const targetY = currentDate.value.getFullYear();
           const targetM = currentDate.value.getMonth();
           return creditCards.value.map(card => {
-            const total = dashboardTransactions.value
-              .filter(t => t.cardId === card.id && t.type === 'expense')
-              .reduce((sum, t) => sum + Number(t.amount), 0);
+            const total = transactions.value
+              .filter(t => t.cardId === card.id && isTransactionInInvoiceForMonth(t, targetY, targetM) && (dashboardOwner.value === 'all' || (t.owner || 'meu') === dashboardOwner.value))
+              .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
             return {
               ...card,
-              total,
+              total: round2(total),
               dueDate: getDateStr(card.id, targetY, targetM, 'dueDate')
             };
           });
         });
 
-        // Exibe as datas de início, fim e vencimento quando um cartão está selecionado no modo Fatura (Lançamentos)
-        const selectedCardCycleInfo = computed(() => {
-          if (filterCard.value === 'all') return null;
-          const targetY = currentDate.value.getFullYear();
-          const targetM = currentDate.value.getMonth();
-          let prevY = targetY;
-          let prevM = targetM - 1;
-          if (prevM < 0) { prevM = 11; prevY--; }
-          return {
-            start: getDateStr(filterCard.value, prevY, prevM, 'closingDate'),
-            end: getDateStr(filterCard.value, targetY, targetM, 'closingDate'),
-            due: getDateStr(filterCard.value, targetY, targetM, 'dueDate')
-          };
+        const openCardReport = (cardId) => {
+          selectedReportCard.value = cardId;
+          invoiceFilter.value = dashboardOwner.value;
+          currentTab.value = 'reports';
+        };
+
+        // ================= LANÇAMENTOS & FILTROS =================
+        const uniqueDescriptions = computed(() => {
+          const descriptionsSet = new Set();
+          transactions.value.forEach(t => { if (t.description && t.description.trim() !== '') descriptionsSet.add(t.description.trim()); });
+          return Array.from(descriptionsSet).sort();
         });
 
-        const totalAccountsBalance = computed(() => accounts.value.reduce((acc, curr) => acc + Number(curr.balance), 0));
-        
-        const currentMonthTransactions = computed(() => {
-          const y = currentDate.value.getFullYear(); const m = currentDate.value.getMonth();
-          return transactions.value.filter(t => { const dt = new Date(t.date + 'T00:00:00'); return dt.getFullYear() === y && dt.getMonth() === m; });
-        });
-
-        const monthMetrics = computed(() => {
-          let incomeRealized = 0, incomePending = 0, expenseRealized = 0, expensePending = 0;
-          currentMonthTransactions.value.forEach(t => {
-            if (t.type === 'income') { if (t.status === 'received' || t.status === 'paid') incomeRealized += Number(t.amount); else incomePending += Number(t.amount); } 
-            else if (t.type === 'expense') { if (t.status === 'paid') expenseRealized += Number(t.amount); else expensePending += Number(t.amount); }
-          });
-          const totalIncome = incomeRealized + incomePending; const totalExpense = expenseRealized + expensePending;
-          const netSavings = totalIncome - totalExpense; const savingsRate = totalIncome > 0 ? (netSavings / totalIncome) * 100 : 0;
-          return { incomeRealized, incomePending, expenseRealized, expensePending, totalIncome, totalExpense, netSavings, savingsRate };
-        });
-
-        const projectedMonthEndBalance = computed(() => totalAccountsBalance.value + monthMetrics.value.incomePending - monthMetrics.value.expensePending);
-        const totalFutureInstallmentsAmount = computed(() => transactions.value.filter(t => t.installmentId && (t.status === 'pending' || t.status === 'overdue')).reduce((acc, curr) => acc + Number(curr.amount), 0));
-        
         const availableSubCategories = computed(() => {
-          const subs = new Set(); transactions.value.forEach(t => { if (t.subCategory) subs.add(t.subCategory.trim()); });
+          const subs = new Set();
+          transactions.value.forEach(t => { if (t.subCategory && t.subCategory.trim()) subs.add(t.subCategory.trim()); });
           return Array.from(subs).sort();
         });
 
-        // Lista de lançamentos: alterna entre Mês Calendário e Ciclo da Fatura
+        const currentMonthTransactions = computed(() => {
+          const y = currentDate.value.getFullYear();
+          const m = currentDate.value.getMonth();
+          return transactions.value.filter(t => {
+            const dt = new Date(t.date + 'T00:00:00');
+            return dt.getFullYear() === y && dt.getMonth() === m;
+          });
+        });
+
+        const selectedCardCycleInfo = computed(() => {
+          if (filterCard.value === 'all') return null;
+          return getCardCycleDates(filterCard.value);
+        });
+
+        const hasActiveFilters = computed(() => {
+          return searchQuery.value.trim() !== '' ||
+            filterViewMode.value !== 'month' ||
+            filterCard.value !== 'all' ||
+            filterType.value !== 'all' ||
+            filterCategory.value !== 'all' ||
+            filterSubCategory.value !== 'all' ||
+            filterOwner.value !== 'all' ||
+            filterStatus.value !== 'all' ||
+            filterInstallment.value !== 'all';
+        });
+
+        const clearFilters = () => {
+          searchQuery.value = '';
+          filterViewMode.value = 'month';
+          filterCard.value = 'all';
+          filterType.value = 'all';
+          filterCategory.value = 'all';
+          filterSubCategory.value = 'all';
+          filterOwner.value = 'all';
+          filterStatus.value = 'all';
+          filterInstallment.value = 'all';
+        };
+
+        const toggleSort = (key) => {
+          if (sortKey.value === key) sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
+          else { sortKey.value = key; sortDir.value = key === 'description' ? 'asc' : 'desc'; }
+        };
+
         const filteredTransactions = computed(() => {
           const sourceList = filterViewMode.value === 'invoice'
             ? transactions.value.filter(t => isTransactionInCurrentInvoice(t))
             : currentMonthTransactions.value;
 
-          return sourceList.filter(item => {
-            const q = searchQuery.value.toLowerCase();
+          const filtered = sourceList.filter(item => {
+            const q = searchQuery.value.toLowerCase().trim();
             if (q && !item.description.toLowerCase().includes(q) && !(item.subCategory && item.subCategory.toLowerCase().includes(q))) return false;
             if (filterType.value !== 'all' && item.type !== filterType.value) return false;
             if (filterCategory.value !== 'all' && item.categoryId !== filterCategory.value) return false;
             if (filterSubCategory.value !== 'all' && (item.subCategory || '').trim() !== filterSubCategory.value) return false;
             if (filterOwner.value !== 'all' && (item.owner || 'meu') !== filterOwner.value) return false;
-            if (filterStatus.value !== 'all' && item.status !== filterStatus.value) return false;
+            if (filterStatus.value === 'paid' && item.status !== 'paid' && item.status !== 'received') return false;
+            if (filterStatus.value === 'pending' && (item.status === 'paid' || item.status === 'received')) return false;
             if (filterInstallment.value === 'installment_only' && !item.installmentTotal) return false;
             if (filterInstallment.value === 'single_only' && item.installmentTotal) return false;
             if (filterCard.value !== 'all' && item.cardId !== filterCard.value) return false;
             return true;
-          }).sort((a,b) => b.date.localeCompare(a.date));
+          });
+
+          const dir = sortDir.value === 'asc' ? 1 : -1;
+          return filtered.sort((a, b) => {
+            if (sortKey.value === 'amount') return (Number(a.amount) - Number(b.amount)) * dir;
+            if (sortKey.value === 'description') return a.description.localeCompare(b.description, 'pt-BR') * dir;
+            return a.date.localeCompare(b.date) * dir;
+          });
         });
 
         const filteredTotals = computed(() => {
-          let meu = 0, pais = 0, total = 0;
+          let income = 0, expense = 0, meu = 0, pais = 0;
           filteredTransactions.value.forEach(t => {
-            if (t.type === 'expense') {
-              const val = Number(t.amount) || 0;
-              total += val;
+            const val = Number(t.amount) || 0;
+            if (t.type === 'income') {
+              income += val;
+            } else if (t.type === 'expense') {
+              expense += val;
               if (t.owner === 'pais') pais += val;
               else meu += val;
             }
           });
-          return { meu, pais, total };
+          return { income: round2(income), expense: round2(expense), net: round2(income - expense), meu: round2(meu), pais: round2(pais) };
         });
 
+        // ================= PARCELAMENTOS =================
         const installmentSummaryList = computed(() => {
           return installments.value.map(inst => {
-            const relTx = transactions.value.filter(t => t.installmentId === inst.id);
+            const relTx = transactions.value.filter(t => t.installmentId === inst.id).sort((a, b) => a.date.localeCompare(b.date));
             const paidTx = relTx.filter(t => t.status === 'paid');
             const pendingTx = relTx.filter(t => t.status !== 'paid');
+            const paidAmount = round2(paidTx.reduce((sum, t) => sum + Number(t.amount), 0));
+            const remainingAmount = round2(pendingTx.reduce((sum, t) => sum + Number(t.amount), 0));
+            const lastTx = relTx[relTx.length - 1];
+            const owner = relTx[0]?.owner || 'meu';
             return {
               ...inst,
-              totalCount: inst.installmentsCount,
+              owner,
+              totalCount: inst.installmentsCount || relTx.length,
               paidCount: paidTx.length,
-              paidAmount: paidTx.reduce((sum, t) => sum + Number(t.amount), 0),
-              remainingAmount: pendingTx.reduce((sum, t) => sum + Number(t.amount), 0)
+              paidAmount,
+              remainingAmount,
+              lastDueDate: lastTx?.date || '',
+              installmentAvg: relTx.length ? round2((paidAmount + remainingAmount) / relTx.length) : 0
             };
           });
         });
 
+        const filteredInstallmentSummaryList = computed(() => {
+          return installmentSummaryList.value.filter(inst => {
+            if (installmentStatusFilter.value === 'active' && inst.remainingAmount <= 0) return false;
+            if (installmentStatusFilter.value === 'completed' && inst.remainingAmount > 0) return false;
+            if (installmentOwnerFilter.value !== 'all' && inst.owner !== installmentOwnerFilter.value) return false;
+            return true;
+          }).sort((a, b) => (a.lastDueDate || '').localeCompare(b.lastDueDate || ''));
+        });
+
+        // ================= HELPERS DE ENTIDADES =================
         const getCategoryName = (id) => categories.value.find(c => c.id === id)?.name || 'Geral';
         const getAccountName = (id) => accounts.value.find(a => a.id === id)?.name || 'Conta';
         const getCardName = (id) => creditCards.value.find(c => c.id === id)?.name || 'Cartão';
         const getCardBank = (id) => creditCards.value.find(c => c.id === id)?.bank || '';
-        const getCardSpent = (cardId) => currentMonthTransactions.value.filter(t => t.cardId === cardId && t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0);
-        const getCardSpentByOwner = (cardId, ownerType) => currentMonthTransactions.value.filter(t => t.cardId === cardId && t.type === 'expense' && (t.owner || 'meu') === ownerType).reduce((sum, t) => sum + Number(t.amount), 0);
-        const getCategoryMonthlySpent = (catId) => currentMonthTransactions.value.filter(t => t.categoryId === catId).reduce((sum, t) => sum + Number(t.amount), 0);
+
+        const getCardSpent = (cardId) => round2(transactions.value.filter(t => t.cardId === cardId && isTransactionInCurrentInvoice(t)).reduce((sum, t) => sum + Number(t.amount), 0));
+        const getCardSpentByOwner = (cardId, ownerType) => round2(transactions.value.filter(t => t.cardId === cardId && isTransactionInCurrentInvoice(t) && (t.owner || 'meu') === ownerType).reduce((sum, t) => sum + Number(t.amount), 0));
         const translateStatus = (st) => ({ paid: 'Pago', received: 'Recebido', pending: 'Pendente' }[st] || st);
-        
+
         const availableCategories = computed(() => categories.value.filter(c => txForm.value.type === 'income' ? c.type === 'income' : c.type !== 'income'));
 
+        // ================= RELATÓRIOS & CONCILIAÇÃO =================
         const currentInvoiceDetails = computed(() => {
           if (!selectedReportCard.value || selectedReportCard.value === 'all') return { closingDate: '', dueDate: '' };
-          const targetY = currentDate.value.getFullYear(); const targetM = currentDate.value.getMonth();
-          return { closingDate: getDateStr(selectedReportCard.value, targetY, targetM, 'closingDate'), dueDate: getDateStr(selectedReportCard.value, targetY, targetM, 'dueDate') };
+          const targetY = currentDate.value.getFullYear();
+          const targetM = currentDate.value.getMonth();
+          return {
+            closingDate: getDateStr(selectedReportCard.value, targetY, targetM, 'closingDate'),
+            dueDate: getDateStr(selectedReportCard.value, targetY, targetM, 'dueDate')
+          };
         });
+
+        const reportHeaderTitle = computed(() => {
+          if (selectedReportCard.value === 'all') return 'Todas as Faturas (Consolidado)';
+          const card = creditCards.value.find(c => c.id === selectedReportCard.value);
+          return card ? `${card.name} (${card.bank})` : 'Fatura';
+        });
+
+        const reportGeneratedAt = computed(() => new Date().toLocaleDateString('pt-BR'));
 
         const invoiceTransactions = computed(() => {
           if (!selectedReportCard.value) return [];
-
           if (selectedReportCard.value === 'all') {
             return transactions.value
               .filter(t => isTransactionInCurrentInvoice(t))
               .sort((a, b) => a.date.localeCompare(b.date));
           }
-
           const cardId = selectedReportCard.value;
-          const targetY = currentDate.value.getFullYear(); const targetM = currentDate.value.getMonth();
-          let prevY = targetY; let prevM = targetM - 1; if (prevM < 0) { prevM = 11; prevY--; }
-          const prevClosingStr = getDateStr(cardId, prevY, prevM, 'closingDate');
-          const currClosingStr = getDateStr(cardId, targetY, targetM, 'closingDate');
-
-          return transactions.value.filter(t => {
-            if (t.cardId !== cardId || t.type !== 'expense') return false;
-            return t.date >= prevClosingStr && t.date < currClosingStr;
-          }).sort((a,b) => a.date.localeCompare(b.date));
+          return transactions.value
+            .filter(t => t.cardId === cardId && isTransactionInCurrentInvoice(t))
+            .sort((a, b) => a.date.localeCompare(b.date));
         });
 
-        const invoiceTotal = computed(() => invoiceTransactions.value.reduce((sum, t) => sum + Number(t.amount), 0));
-        const invoiceTotalMeu = computed(() => invoiceTransactions.value.filter(t => (t.owner || 'meu') === 'meu').reduce((sum, t) => sum + Number(t.amount), 0));
-        const invoiceTotalPais = computed(() => invoiceTransactions.value.filter(t => t.owner === 'pais').reduce((sum, t) => sum + Number(t.amount), 0));
+        const invoiceTotal = computed(() => round2(invoiceTransactions.value.reduce((sum, t) => sum + Number(t.amount), 0)));
+        const invoiceTotalMeu = computed(() => round2(invoiceTransactions.value.filter(t => (t.owner || 'meu') === 'meu').reduce((sum, t) => sum + Number(t.amount), 0)));
+        const invoiceTotalPais = computed(() => round2(invoiceTransactions.value.filter(t => t.owner === 'pais').reduce((sum, t) => sum + Number(t.amount), 0)));
 
         const filteredInvoiceTransactions = computed(() => {
-          if (invoiceFilter.value === 'meu') {
-            return invoiceTransactions.value.filter(t => (t.owner || 'meu') === 'meu');
-          } else if (invoiceFilter.value === 'pais') {
-            return invoiceTransactions.value.filter(t => t.owner === 'pais');
-          }
-          return invoiceTransactions.value; 
+          if (invoiceFilter.value === 'meu') return invoiceTransactions.value.filter(t => (t.owner || 'meu') === 'meu');
+          if (invoiceFilter.value === 'pais') return invoiceTransactions.value.filter(t => t.owner === 'pais');
+          return invoiceTransactions.value;
         });
 
-        const openInvoiceDateModal = () => { invoiceDateForm.value = { ...currentInvoiceDetails.value }; activeModal.value = 'invoice_dates'; };
+        const displayedInvoiceTotal = computed(() => round2(filteredInvoiceTransactions.value.reduce((sum, t) => sum + Number(t.amount), 0)));
+
+        const reconciledStats = computed(() => {
+          const recs = filteredInvoiceTransactions.value.filter(t => t.reconciled);
+          return {
+            count: recs.length,
+            amount: round2(recs.reduce((s, t) => s + Number(t.amount), 0))
+          };
+        });
+
+        const pendingInvoiceStats = computed(() => {
+          const pends = filteredInvoiceTransactions.value.filter(t => t.status !== 'paid');
+          return {
+            count: pends.length,
+            amount: round2(pends.reduce((s, t) => s + Number(t.amount), 0))
+          };
+        });
+
+        const bankAmountStorageKey = computed(() => `fluxo_bank_val_${selectedReportCard.value}_${currentMonthKey.value}`);
+        const loadBankInvoiceAmount = () => {
+          if (!selectedReportCard.value) { bankInvoiceAmount.value = ''; return; }
+          bankInvoiceAmount.value = getPref(bankAmountStorageKey.value, '');
+        };
+
+        const invoiceDifference = computed(() => {
+          if (bankInvoiceAmount.value === '' || bankInvoiceAmount.value === null) return null;
+          const bankVal = Number(bankInvoiceAmount.value);
+          if (Number.isNaN(bankVal)) return null;
+          return round2(displayedInvoiceTotal.value - bankVal);
+        });
+
+        const toggleReconciled = (item) => {
+          item.reconciled = !item.reconciled;
+          saveToStorage();
+        };
+
+        const openPayInvoiceModal = () => {
+          payInvoiceForm.value = {
+            deductFromAccount: false,
+            accountId: accounts.value[0]?.id || ''
+          };
+          activeModal.value = 'pay_invoice';
+        };
+
+        const confirmPayInvoice = () => {
+          const pendingItems = filteredInvoiceTransactions.value.filter(t => t.status !== 'paid');
+          if (pendingItems.length === 0) { activeModal.value = null; return; }
+          const totalPaid = round2(pendingItems.reduce((s, t) => s + Number(t.amount), 0));
+          pendingItems.forEach(t => { t.status = 'paid'; });
+          if (payInvoiceForm.value.deductFromAccount && payInvoiceForm.value.accountId) {
+            const acc = accounts.value.find(a => a.id === payInvoiceForm.value.accountId);
+            if (acc) acc.balance = round2(Number(acc.balance) - totalPaid);
+          }
+          saveToStorage(`Fatura liquidada (${pendingItems.length} itens • ${formatCurrency(totalPaid)})!`);
+          activeModal.value = null;
+          nextTick(() => renderCharts());
+        };
+
+        const openInvoiceDateModal = () => {
+          invoiceDateForm.value = { ...currentInvoiceDetails.value };
+          activeModal.value = 'invoice_dates';
+        };
+
         const saveInvoiceDates = () => {
-          const cardId = selectedReportCard.value; const targetY = currentDate.value.getFullYear(); const targetM = currentDate.value.getMonth();
-          const periodKey = `${cardId}_${targetY}-${String(targetM+1).padStart(2,'0')}`;
+          const cardId = selectedReportCard.value;
+          const periodKey = `${cardId}_${currentMonthKey.value}`;
           invoiceExceptions.value[periodKey] = { closingDate: invoiceDateForm.value.closingDate, dueDate: invoiceDateForm.value.dueDate };
-          saveToStorage(); activeModal.value = null;
+          saveToStorage('Exceção de datas salva!');
+          activeModal.value = null;
         };
 
-        // ================= FUNÇÕES DE EXPORTAÇÃO (PDF / IMPRESSÃO) =================
+        // ================= EXPORTAÇÕES =================
         const printReport = () => {
+          const wasDark = document.documentElement.classList.contains('dark');
+          if (wasDark) document.documentElement.classList.remove('dark');
           window.print();
+          if (wasDark) document.documentElement.classList.add('dark');
         };
 
-        const exportPDF = () => {
+        const exportPDF = async () => {
           const element = document.getElementById('invoice-report-content');
-          const fileName = selectedReportCard.value === 'all'
-            ? `Todas_Faturas_${currentMonthFormatted.value.replace(/\s+/g, '_')}.pdf`
-            : `Fatura_${currentInvoiceDetails.value.closingDate}.pdf`;
+          if (!element) return;
+          isExportingPdf.value = true;
+          const wasDark = document.documentElement.classList.contains('dark');
+          if (wasDark) document.documentElement.classList.remove('dark');
+          await nextTick();
+          await new Promise(r => setTimeout(r, 150));
+
+          const cardLabel = selectedReportCard.value === 'all'
+            ? 'Todas_Faturas'
+            : getCardName(selectedReportCard.value).replace(/[^a-zA-Z0-9_-]/g, '_');
+          const fileName = `Fluxo_${cardLabel}_${currentMonthFormatted.value.replace(/\s+/g, '_')}.pdf`;
 
           const opt = {
-            margin:       0.5,
-            filename:     fileName,
-            image:        { type: 'jpeg', quality: 0.98 },
-            html2canvas:  { scale: 2 },
-            jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+            margin: 0.4,
+            filename: fileName,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, backgroundColor: '#ffffff', useCORS: true },
+            jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
           };
-          html2pdf().set(opt).from(element).save();
+
+          try {
+            await html2pdf().set(opt).from(element).save();
+            showToast('PDF exportado com sucesso!', 'success');
+          } catch (e) {
+            console.error('Erro ao gerar PDF:', e);
+            showToast('Erro ao gerar o PDF.', 'error');
+          } finally {
+            if (wasDark) document.documentElement.classList.add('dark');
+            isExportingPdf.value = false;
+          }
+        };
+
+        const exportCSV = () => {
+          if (filteredTransactions.value.length === 0) {
+            showToast('Não há lançamentos filtrados para exportar.', 'warning');
+            return;
+          }
+          const headers = ['Data', 'Descrição', 'Tipo', 'Categoria', 'Subgrupo', 'Responsável', 'Origem/Cartão', 'Parcela', 'Status', 'Conferido', 'Valor'];
+          const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+          const rows = filteredTransactions.value.map(t => {
+            const origin = t.type === 'transfer'
+              ? `${getAccountName(t.accountId)} -> ${getAccountName(t.destinationAccountId)}`
+              : (t.cardId ? getCardName(t.cardId) : getAccountName(t.accountId));
+            const parcel = t.installmentTotal ? `${t.installmentCurrent}/${t.installmentTotal}` : (t.isRecurring ? 'Fixo' : 'À vista');
+            const signedAmount = t.type === 'expense' ? -Number(t.amount) : Number(t.amount);
+            return [
+              formatDate(t.date),
+              t.description,
+              t.type === 'income' ? 'Receita' : t.type === 'expense' ? 'Despesa' : 'Transferência',
+              t.type === 'transfer' ? 'Transferência' : getCategoryName(t.categoryId),
+              t.subCategory || '',
+              (t.owner || 'meu') === 'pais' ? 'Pais' : 'Meu',
+              origin,
+              parcel,
+              translateStatus(t.status),
+              t.reconciled ? 'Sim' : 'Não',
+              signedAmount.toFixed(2).replace('.', ',')
+            ].map(escapeCsv).join(';');
+          });
+          const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(';'), ...rows].join('\n');
+          const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Fluxo_Lancamentos_${currentMonthFormatted.value.replace(/\s+/g, '_')}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('CSV exportado com sucesso!', 'success');
+        };
+
+        const exportBackupJSON = () => {
+          const payload = {
+            exportedAt: new Date().toISOString(),
+            accounts: accounts.value,
+            creditCards: creditCards.value,
+            categories: categories.value,
+            transactions: transactions.value,
+            installments: installments.value,
+            invoiceExceptions: invoiceExceptions.value
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `fluxo_backup_${new Date().toISOString().split('T')[0]}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('Backup JSON baixado com sucesso!', 'success');
+        };
+
+        // ================= MODAIS E CRUD =================
+        const closeActiveModal = () => {
+          activeModal.value = null;
+          editingTransactionId.value = null;
+          editingCategoryId.value = null;
+          editingAccountId.value = null;
+          editingCardId.value = null;
+          previousModal.value = null;
+          autoFillNotice.value = false;
         };
 
         const openModal = (type) => {
           activeModal.value = type;
+          autoFillNotice.value = false;
           if (type === 'transaction') {
             editingTransactionId.value = null;
-            txForm.value = { description: '', amount: null, date: new Date().toISOString().split('T')[0], type: 'expense', categoryId: categories.value[0]?.id || '', subCategory: '', owner: 'meu', accountId: accounts.value[0]?.id || '', cardId: creditCards.value[0]?.id || '' };
-            isInstallmentCheckbox.value = false; isRecurringCheckbox.value = false; 
-            txIsPaid.value = false; 
-            txPaymentMethod.value = 'card'; 
+            const defaultExpenseCat = categories.value.find(c => c.type !== 'income')?.id || categories.value[0]?.id || '';
+            txForm.value = {
+              description: '',
+              amount: null,
+              date: new Date().toISOString().split('T')[0],
+              type: 'expense',
+              categoryId: defaultExpenseCat,
+              subCategory: '',
+              owner: 'meu',
+              accountId: accounts.value[0]?.id || '',
+              cardId: creditCards.value[0]?.id || '',
+              destinationAccountId: accounts.value[1]?.id || accounts.value[0]?.id || ''
+            };
+            isInstallmentCheckbox.value = false;
+            txInstallmentValueMode.value = 'total';
+            isRecurringCheckbox.value = false;
+            txIsPaid.value = false;
+            txPaymentMethod.value = creditCards.value.length > 0 ? 'card' : 'account';
+            nextTick(() => descriptionInputRef.value?.focus());
           } else if (type === 'category') {
             editingCategoryId.value = null;
             categoryForm.value = { name: '', type: 'variable_expense', icon: '📌' };
@@ -1250,29 +1815,131 @@
           }
         };
 
+        const onDescriptionChange = () => {
+          if (editingTransactionId.value) return;
+          const desc = (txForm.value.description || '').trim().toLowerCase();
+          if (!desc) return;
+          const matches = transactions.value
+            .filter(t => t.description && t.description.trim().toLowerCase() === desc && t.type === txForm.value.type)
+            .sort((a, b) => b.date.localeCompare(a.date));
+          const latest = matches[0];
+          if (!latest) return;
+
+          if (latest.categoryId) txForm.value.categoryId = latest.categoryId;
+          if (latest.subCategory !== undefined) txForm.value.subCategory = latest.subCategory || '';
+          if (latest.owner) txForm.value.owner = latest.owner;
+          if (txForm.value.type === 'expense') {
+            if (latest.cardId) {
+              txPaymentMethod.value = 'card';
+              txForm.value.cardId = latest.cardId;
+            } else if (latest.accountId) {
+              txPaymentMethod.value = 'account';
+              txForm.value.accountId = latest.accountId;
+            }
+          } else if (latest.accountId) {
+            txForm.value.accountId = latest.accountId;
+          }
+          autoFillNotice.value = true;
+          setTimeout(() => { autoFillNotice.value = false; }, 3500);
+        };
+
+        const calculateInstallmentDistribution = (rawAmount, count, mode) => {
+          if (!rawAmount || rawAmount <= 0 || !count || count < 2) return null;
+          if (mode === 'per_installment') {
+            const per = round2(rawAmount);
+            const total = round2(per * count);
+            return { first: per, rest: per, total };
+          }
+          const totalCents = Math.round(Number(rawAmount) * 100);
+          const baseCents = Math.floor(totalCents / count);
+          const remainderCents = totalCents - (baseCents * count);
+          return {
+            first: (baseCents + remainderCents) / 100,
+            rest: baseCents / 100,
+            total: totalCents / 100
+          };
+        };
+
+        const installmentPreview = computed(() => {
+          if (!isInstallmentCheckbox.value || !txForm.value.amount || txInstallmentsCount.value < 2) return '';
+          const dist = calculateInstallmentDistribution(txForm.value.amount, Number(txInstallmentsCount.value), txInstallmentValueMode.value);
+          if (!dist) return '';
+          if (dist.first !== dist.rest) {
+            return `1ª de ${formatCurrency(dist.first)} + ${txInstallmentsCount.value - 1}x de ${formatCurrency(dist.rest)} (Total exato: ${formatCurrency(dist.total)})`;
+          }
+          return `${txInstallmentsCount.value}x de ${formatCurrency(dist.rest)} (Total: ${formatCurrency(dist.total)})`;
+        });
+
         const editTransaction = (item) => {
           editingTransactionId.value = item.id;
-          txForm.value = { description: item.description, amount: item.amount, date: item.date, type: item.type, categoryId: item.categoryId, subCategory: item.subCategory || '', owner: item.owner || 'meu', accountId: item.accountId || '', cardId: item.cardId || '', destinationAccountId: item.destinationAccountId || '' };
-          if (item.cardId) { txPaymentMethod.value = 'card'; } else { txPaymentMethod.value = 'account'; }
+          autoFillNotice.value = false;
+          txForm.value = {
+            description: item.description,
+            amount: item.amount,
+            date: item.date,
+            type: item.type,
+            categoryId: item.categoryId || '',
+            subCategory: item.subCategory || '',
+            owner: item.owner || 'meu',
+            accountId: item.accountId || '',
+            cardId: item.cardId || '',
+            destinationAccountId: item.destinationAccountId || ''
+          };
+          txPaymentMethod.value = item.cardId ? 'card' : 'account';
           txIsPaid.value = (item.status === 'paid' || item.status === 'received');
           activeModal.value = 'transaction';
         };
 
+        const revertAccountImpact = (tx) => {
+          if (tx.status === 'received' && tx.type === 'income' && tx.accountId) {
+            const acc = accounts.value.find(a => a.id === tx.accountId);
+            if (acc) acc.balance = round2(Number(acc.balance) - Number(tx.amount));
+          } else if (tx.status === 'paid' && tx.type === 'expense' && tx.accountId) {
+            const acc = accounts.value.find(a => a.id === tx.accountId);
+            if (acc) acc.balance = round2(Number(acc.balance) + Number(tx.amount));
+          } else if (tx.type === 'transfer') {
+            const orig = accounts.value.find(a => a.id === tx.accountId);
+            const dest = accounts.value.find(a => a.id === tx.destinationAccountId);
+            if (orig) orig.balance = round2(Number(orig.balance) + Number(tx.amount));
+            if (dest) dest.balance = round2(Number(dest.balance) - Number(tx.amount));
+          }
+        };
+
+        const applyAccountImpact = (tx) => {
+          if (tx.status === 'received' && tx.type === 'income' && tx.accountId) {
+            const acc = accounts.value.find(a => a.id === tx.accountId);
+            if (acc) acc.balance = round2(Number(acc.balance) + Number(tx.amount));
+          } else if (tx.status === 'paid' && tx.type === 'expense' && tx.accountId) {
+            const acc = accounts.value.find(a => a.id === tx.accountId);
+            if (acc) acc.balance = round2(Number(acc.balance) - Number(tx.amount));
+          } else if (tx.type === 'transfer') {
+            const orig = accounts.value.find(a => a.id === tx.accountId);
+            const dest = accounts.value.find(a => a.id === tx.destinationAccountId);
+            if (orig) orig.balance = round2(Number(orig.balance) - Number(tx.amount));
+            if (dest) dest.balance = round2(Number(dest.balance) + Number(tx.amount));
+          }
+        };
+
         const saveTransaction = () => {
+          if (txForm.value.type === 'transfer' && txForm.value.accountId === txForm.value.destinationAccountId) {
+            showToast('Origem e destino da transferência devem ser diferentes.', 'warning');
+            return;
+          }
           if (editingTransactionId.value) {
             const oldTx = transactions.value.find(t => t.id === editingTransactionId.value);
             if (oldTx && oldTx.installmentId) {
-               activeModal.value = 'installment_prompt'; 
-               return; 
+              activeModal.value = 'installment_prompt';
+              return;
             }
           }
-          executeTransactionSave(false); 
+          executeTransactionSave(false);
         };
 
         const executeTransactionSave = (updateAllInstallments) => {
           const form = txForm.value;
-          const status = txIsPaid.value ? (form.type === 'income' ? 'received' : 'paid') : 'pending';
-          const totalAmount = Number(form.amount);
+          const status = form.type === 'transfer' ? 'paid' : (txIsPaid.value ? (form.type === 'income' ? 'received' : 'paid') : 'pending');
+          const totalAmount = round2(form.amount);
+          let toastMessage = 'Movimentação salva!';
 
           if (editingTransactionId.value) {
             const index = transactions.value.findIndex(t => t.id === editingTransactionId.value);
@@ -1280,108 +1947,309 @@
               const oldTx = transactions.value[index];
 
               if (updateAllInstallments && oldTx.installmentId) {
-                 const currentStatusForEdited = txIsPaid.value ? (form.type === 'income' ? 'received' : 'paid') : 'pending';
-                 transactions.value.forEach(t => {
-                   if (t.installmentId === oldTx.installmentId) {
-                     t.description = form.description;
-                     t.amount = totalAmount;
-                     t.categoryId = form.categoryId;
-                     t.subCategory = form.subCategory;
-                     t.owner = form.type !== 'transfer' ? form.owner : 'meu';
-                     t.cardId = (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null;
-                     
-                     if (t.id === oldTx.id) {
-                         t.date = form.date;
-                         t.status = currentStatusForEdited;
-                     }
-                   }
-                 });
-                 const instIndex = installments.value.findIndex(i => i.id === oldTx.installmentId);
-                 if(instIndex !== -1) {
-                     installments.value[instIndex].description = form.description.replace(/\s\(\d+\/\d+\)$/, '');
-                     installments.value[instIndex].cardId = (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null;
-                 }
+                let updatedSum = 0;
+                transactions.value.forEach(t => {
+                  if (t.installmentId === oldTx.installmentId) {
+                    t.description = form.description;
+                    t.amount = totalAmount;
+                    t.categoryId = form.categoryId;
+                    t.subCategory = form.subCategory;
+                    t.owner = form.type !== 'transfer' ? form.owner : 'meu';
+                    t.cardId = (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null;
+
+                    if (t.id === oldTx.id) {
+                      t.date = form.date;
+                      t.status = status;
+                    }
+                    updatedSum += Number(t.amount);
+                  }
+                });
+                const instIndex = installments.value.findIndex(i => i.id === oldTx.installmentId);
+                if (instIndex !== -1) {
+                  installments.value[instIndex].description = form.description.replace(/\s\(\d+\/\d+\)$/, '');
+                  installments.value[instIndex].cardId = (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null;
+                  installments.value[instIndex].categoryId = form.categoryId;
+                  installments.value[instIndex].totalAmount = round2(updatedSum);
+                }
+                toastMessage = 'Todas as parcelas foram atualizadas!';
               } else {
-                 if (oldTx.status === 'received' && oldTx.type === 'income') { const acc = accounts.value.find(a => a.id === oldTx.accountId); if (acc) acc.balance -= oldTx.amount; } 
-                 else if (oldTx.status === 'paid' && oldTx.type === 'expense' && oldTx.accountId) { const acc = accounts.value.find(a => a.id === oldTx.accountId); if (acc) acc.balance += oldTx.amount; } 
-                 else if (oldTx.type === 'transfer') { const orig = accounts.value.find(a => a.id === oldTx.accountId); const dest = accounts.value.find(a => a.id === oldTx.destinationAccountId); if (orig) orig.balance += oldTx.amount; if (dest) dest.balance -= oldTx.amount; }
-
-                 transactions.value[index] = { ...oldTx, description: form.description, amount: totalAmount, date: form.date, type: form.type, categoryId: form.categoryId, subCategory: form.subCategory, owner: form.type !== 'transfer' ? form.owner : 'meu', accountId: (txPaymentMethod.value === 'account' || form.type === 'income' || form.type === 'transfer') ? form.accountId : null, cardId: (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null, destinationAccountId: form.type === 'transfer' ? form.destinationAccountId : null, status: status };
-
-                 if (status === 'received' && form.type === 'income') { const acc = accounts.value.find(a => a.id === form.accountId); if (acc) acc.balance += totalAmount; } 
-                 else if (status === 'paid' && form.type === 'expense' && txPaymentMethod.value === 'account') { const acc = accounts.value.find(a => a.id === form.accountId); if (acc) acc.balance -= totalAmount; } 
-                 else if (form.type === 'transfer') { const orig = accounts.value.find(a => a.id === form.accountId); const dest = accounts.value.find(a => a.id === form.destinationAccountId); if (orig) orig.balance -= totalAmount; if (dest) dest.balance += totalAmount; }
+                revertAccountImpact(oldTx);
+                const updatedTx = {
+                  ...oldTx,
+                  description: form.description,
+                  amount: totalAmount,
+                  date: form.date,
+                  type: form.type,
+                  categoryId: form.type !== 'transfer' ? form.categoryId : '',
+                  subCategory: form.subCategory,
+                  owner: form.type !== 'transfer' ? form.owner : 'meu',
+                  accountId: (txPaymentMethod.value === 'account' || form.type === 'income' || form.type === 'transfer') ? form.accountId : null,
+                  cardId: (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null,
+                  destinationAccountId: form.type === 'transfer' ? form.destinationAccountId : null,
+                  status
+                };
+                transactions.value[index] = updatedTx;
+                applyAccountImpact(updatedTx);
+                toastMessage = 'Lançamento atualizado!';
               }
             }
           } else {
+            const baseTs = Date.now();
             if (form.type === 'expense' && txPaymentMethod.value === 'card' && isInstallmentCheckbox.value && txInstallmentsCount.value > 1) {
-              const installmentId = 'inst_' + Date.now(); const totalCount = Number(txInstallmentsCount.value); const installmentValue = Number((form.amount / totalCount).toFixed(2));
-              installments.value.push({ id: installmentId, description: form.description, totalAmount: Number(form.amount), installmentsCount: totalCount, cardId: form.cardId, categoryId: form.categoryId, firstDueDate: form.date });
+              const installmentId = 'inst_' + baseTs;
+              const totalCount = Number(txInstallmentsCount.value);
+              const dist = calculateInstallmentDistribution(totalAmount, totalCount, txInstallmentValueMode.value);
+
+              installments.value.push({
+                id: installmentId,
+                description: form.description,
+                totalAmount: dist.total,
+                installmentsCount: totalCount,
+                cardId: form.cardId,
+                categoryId: form.categoryId,
+                firstDueDate: form.date
+              });
 
               for (let i = 1; i <= totalCount; i++) {
-                const dt = new Date(form.date + 'T00:00:00'); dt.setMonth(dt.getMonth() + (i - 1)); const dtStr = dt.toISOString().split('T')[0];
-                transactions.value.push({ id: `tx_${Date.now()}_${i}`, description: form.description, amount: installmentValue, date: dtStr, dueDate: dtStr, type: 'expense', categoryId: form.categoryId, subCategory: form.subCategory, owner: form.owner, cardId: form.cardId, status: (i === 1 && txIsPaid.value) ? 'paid' : 'pending', installmentId: installmentId, installmentCurrent: i, installmentTotal: totalCount });
+                const dtStr = addMonthsSafe(form.date, i - 1);
+                transactions.value.push({
+                  id: `tx_${baseTs}_${i}`,
+                  description: form.description,
+                  amount: i === 1 ? dist.first : dist.rest,
+                  date: dtStr,
+                  dueDate: dtStr,
+                  type: 'expense',
+                  categoryId: form.categoryId,
+                  subCategory: form.subCategory,
+                  owner: form.owner,
+                  cardId: form.cardId,
+                  status: (i === 1 && txIsPaid.value) ? 'paid' : 'pending',
+                  installmentId,
+                  installmentCurrent: i,
+                  installmentTotal: totalCount
+                });
               }
+              toastMessage = `Parcelamento em ${totalCount}x criado!`;
             } else if (form.type === 'transfer') {
-              transactions.value.push({ id: 'tx_' + Date.now(), description: form.description || 'Transferência', amount: Number(form.amount), date: form.date, type: 'transfer', accountId: form.accountId, destinationAccountId: form.destinationAccountId, status: 'paid' });
-              const orig = accounts.value.find(a => a.id === form.accountId); const dest = accounts.value.find(a => a.id === form.destinationAccountId);
-              if (orig) orig.balance -= Number(form.amount); if (dest) dest.balance += Number(form.amount);
+              const newTx = {
+                id: 'tx_' + baseTs,
+                description: form.description || 'Transferência',
+                amount: totalAmount,
+                date: form.date,
+                type: 'transfer',
+                accountId: form.accountId,
+                destinationAccountId: form.destinationAccountId,
+                status: 'paid'
+              };
+              transactions.value.push(newTx);
+              applyAccountImpact(newTx);
+              toastMessage = 'Transferência registrada!';
             } else if (isRecurringCheckbox.value && recurringCount.value > 1) {
               const totalCount = Number(recurringCount.value);
               for (let i = 0; i < totalCount; i++) {
-                const dt = new Date(form.date + 'T00:00:00'); dt.setMonth(dt.getMonth() + i); const dtStr = dt.toISOString().split('T')[0];
+                const dtStr = addMonthsSafe(form.date, i);
                 const currentStatus = (i === 0 && txIsPaid.value) ? (form.type === 'income' ? 'received' : 'paid') : 'pending';
-                transactions.value.push({ id: `tx_${Date.now()}_${i}`, description: form.description, amount: Number(form.amount), date: dtStr, dueDate: dtStr, type: form.type, categoryId: form.categoryId, subCategory: form.subCategory, owner: form.owner, accountId: (txPaymentMethod.value === 'account' || form.type === 'income') ? form.accountId : null, cardId: (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null, status: currentStatus, isRecurring: true });
-                if (i === 0 && currentStatus === 'received' && form.type === 'income') { const acc = accounts.value.find(a => a.id === form.accountId); if (acc) acc.balance += Number(form.amount); } 
-                else if (i === 0 && currentStatus === 'paid' && form.type === 'expense' && txPaymentMethod.value === 'account') { const acc = accounts.value.find(a => a.id === form.accountId); if (acc) acc.balance -= Number(form.amount); }
+                const newTx = {
+                  id: `tx_${baseTs}_${i}`,
+                  description: form.description,
+                  amount: totalAmount,
+                  date: dtStr,
+                  dueDate: dtStr,
+                  type: form.type,
+                  categoryId: form.categoryId,
+                  subCategory: form.subCategory,
+                  owner: form.owner,
+                  accountId: (txPaymentMethod.value === 'account' || form.type === 'income') ? form.accountId : null,
+                  cardId: (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null,
+                  status: currentStatus,
+                  isRecurring: true
+                };
+                transactions.value.push(newTx);
+                if (i === 0) applyAccountImpact(newTx);
               }
+              toastMessage = `Recorrência de ${totalCount} meses criada!`;
             } else {
-              transactions.value.push({ id: 'tx_' + Date.now(), description: form.description, amount: Number(form.amount), date: form.date, type: form.type, categoryId: form.categoryId, subCategory: form.subCategory, owner: form.owner, accountId: (txPaymentMethod.value === 'account' || form.type === 'income') ? form.accountId : null, cardId: (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null, status: txIsPaid.value ? (form.type === 'income' ? 'received' : 'paid') : 'pending' });
-              if (txIsPaid.value && form.type === 'income') { const acc = accounts.value.find(a => a.id === form.accountId); if (acc) acc.balance += Number(form.amount); } 
-              else if (txIsPaid.value && form.type === 'expense' && txPaymentMethod.value === 'account') { const acc = accounts.value.find(a => a.id === form.accountId); if (acc) acc.balance -= Number(form.amount); }
+              const newTx = {
+                id: 'tx_' + baseTs,
+                description: form.description,
+                amount: totalAmount,
+                date: form.date,
+                type: form.type,
+                categoryId: form.categoryId,
+                subCategory: form.subCategory,
+                owner: form.owner,
+                accountId: (txPaymentMethod.value === 'account' || form.type === 'income') ? form.accountId : null,
+                cardId: (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null,
+                status
+              };
+              transactions.value.push(newTx);
+              applyAccountImpact(newTx);
             }
           }
-          saveToStorage(); activeModal.value = null; editingTransactionId.value = null; nextTick(() => renderCharts());
+
+          if (keepModalOpenAfterSave.value && !editingTransactionId.value) {
+            saveToStorage(toastMessage + ' Pronto para o próximo.');
+            txForm.value.description = '';
+            txForm.value.amount = null;
+            isInstallmentCheckbox.value = false;
+            isRecurringCheckbox.value = false;
+            keepModalOpenAfterSave.value = false;
+            autoFillNotice.value = false;
+            nextTick(() => {
+              renderCharts();
+              descriptionInputRef.value?.focus();
+            });
+          } else {
+            saveToStorage(toastMessage);
+            closeActiveModal();
+            nextTick(() => renderCharts());
+          }
         };
 
-        const openCategoryFromTransaction = () => { previousModal.value = 'transaction'; categoryForm.value = { name: '', type: txForm.value.type === 'income' ? 'income' : 'variable_expense', icon: '📌' }; activeModal.value = 'category'; };
-        const closeCategoryModal = () => { if (previousModal.value === 'transaction') { activeModal.value = 'transaction'; previousModal.value = null; } else { activeModal.value = null; editingCategoryId.value = null; } };
+        const openCategoryFromTransaction = () => {
+          previousModal.value = 'transaction';
+          categoryForm.value = { name: '', type: txForm.value.type === 'income' ? 'income' : 'variable_expense', icon: '📌' };
+          activeModal.value = 'category';
+        };
+        const closeCategoryModal = () => {
+          if (previousModal.value === 'transaction') {
+            activeModal.value = 'transaction';
+            previousModal.value = null;
+          } else {
+            closeActiveModal();
+          }
+        };
         const editCategory = (cat) => { editingCategoryId.value = cat.id; categoryForm.value = { ...cat }; activeModal.value = 'category'; };
-        const saveCategory = () => { if (editingCategoryId.value) { const index = categories.value.findIndex(c => c.id === editingCategoryId.value); if (index !== -1) categories.value[index] = { ...categories.value[index], ...categoryForm.value }; } else { const newId = 'cat_' + Date.now(); categories.value.push({ id: newId, ...categoryForm.value }); if (previousModal.value === 'transaction') txForm.value.categoryId = newId; } saveToStorage(); closeCategoryModal(); };
-        const deleteCategory = (id) => { if (transactions.value.some(t => t.categoryId === id)) { alert("Categoria em uso."); return; } if(confirm("Excluir categoria?")) { categories.value = categories.value.filter(c => c.id !== id); saveToStorage(); } };
+        const saveCategory = () => {
+          if (editingCategoryId.value) {
+            const index = categories.value.findIndex(c => c.id === editingCategoryId.value);
+            if (index !== -1) categories.value[index] = { ...categories.value[index], ...categoryForm.value };
+          } else {
+            const newId = 'cat_' + Date.now();
+            categories.value.push({ id: newId, ...categoryForm.value });
+            if (previousModal.value === 'transaction') txForm.value.categoryId = newId;
+          }
+          saveToStorage('Categoria salva!');
+          closeCategoryModal();
+        };
+        const deleteCategory = (id) => {
+          if (transactions.value.some(t => t.categoryId === id)) { showToast('Categoria em uso em lançamentos.', 'warning'); return; }
+          if (confirm('Excluir esta categoria?')) {
+            categories.value = categories.value.filter(c => c.id !== id);
+            saveToStorage('Categoria excluída.');
+          }
+        };
 
         const editAccount = (acc) => { editingAccountId.value = acc.id; accountForm.value = { ...acc }; activeModal.value = 'account'; };
-        const saveAccount = () => { if (editingAccountId.value) { const index = accounts.value.findIndex(a => a.id === editingAccountId.value); if (index !== -1) accounts.value[index] = { ...accounts.value[index], ...accountForm.value }; } else { accounts.value.push({ id: 'acc_' + Date.now(), ...accountForm.value }); } saveToStorage(); activeModal.value = null; editingAccountId.value = null; };
-        const deleteAccount = (id) => { if (transactions.value.some(t => t.accountId === id || t.destinationAccountId === id)) { alert("Conta em uso."); return; } if(confirm("Excluir conta?")) { accounts.value = accounts.value.filter(a => a.id !== id); saveToStorage(); } };
-
-        const editCard = (card) => { editingCardId.value = card.id; cardForm.value = { ...card }; activeModal.value = 'card'; };
-        const saveCard = () => { if (editingCardId.value) { const index = creditCards.value.findIndex(c => c.id === editingCardId.value); if (index !== -1) creditCards.value[index] = { ...creditCards.value[index], ...cardForm.value }; } else { creditCards.value.push({ id: 'card_' + Date.now(), ...cardForm.value }); } saveToStorage(); activeModal.value = null; editingCardId.value = null; };
-        const deleteCard = (id) => { if (transactions.value.some(t => t.cardId === id)) { alert("Cartão em uso."); return; } if(confirm("Excluir cartão?")) { creditCards.value = creditCards.value.filter(c => c.id !== id); saveToStorage(); } };
-
-        const markAsPaid = (item) => {
-          item.status = item.type === 'income' ? 'received' : 'paid';
-          if (item.accountId) { const acc = accounts.value.find(a => a.id === item.accountId); if (acc) { if (item.type === 'income') acc.balance += Number(item.amount); else acc.balance -= Number(item.amount); } }
-          saveToStorage(); nextTick(() => renderCharts());
+        const saveAccount = () => {
+          accountForm.value.balance = round2(accountForm.value.balance);
+          if (editingAccountId.value) {
+            const index = accounts.value.findIndex(a => a.id === editingAccountId.value);
+            if (index !== -1) accounts.value[index] = { ...accounts.value[index], ...accountForm.value };
+          } else {
+            accounts.value.push({ id: 'acc_' + Date.now(), ...accountForm.value });
+          }
+          saveToStorage('Conta salva!');
+          closeActiveModal();
+        };
+        const deleteAccount = (id) => {
+          if (transactions.value.some(t => t.accountId === id || t.destinationAccountId === id)) { showToast('Conta vinculada a lançamentos existentes.', 'warning'); return; }
+          if (confirm('Excluir esta conta?')) {
+            accounts.value = accounts.value.filter(a => a.id !== id);
+            saveToStorage('Conta excluída.');
+          }
         };
 
-        const deleteTransaction = (id) => { transactions.value = transactions.value.filter(t => t.id !== id); saveToStorage(); nextTick(() => renderCharts()); };
-        const deleteInstallmentGroup = (installmentId) => { transactions.value = transactions.value.filter(t => t.installmentId !== installmentId); installments.value = installments.value.filter(i => i.id !== installmentId); saveToStorage(); nextTick(() => renderCharts()); };
+        const editCard = (card) => { editingCardId.value = card.id; cardForm.value = { ...card }; activeModal.value = 'card'; };
+        const saveCard = () => {
+          if (editingCardId.value) {
+            const index = creditCards.value.findIndex(c => c.id === editingCardId.value);
+            if (index !== -1) creditCards.value[index] = { ...creditCards.value[index], ...cardForm.value };
+          } else {
+            creditCards.value.push({ id: 'card_' + Date.now(), ...cardForm.value });
+          }
+          saveToStorage('Cartão salvo!');
+          closeActiveModal();
+        };
+        const deleteCard = (id) => {
+          if (transactions.value.some(t => t.cardId === id)) { showToast('Cartão vinculado a lançamentos existentes.', 'warning'); return; }
+          if (confirm('Excluir este cartão?')) {
+            creditCards.value = creditCards.value.filter(c => c.id !== id);
+            if (selectedReportCard.value === id) selectedReportCard.value = '';
+            saveToStorage('Cartão excluído.');
+          }
+        };
 
-        let flowChartInstance = null; let donutChartInstance = null;
+        const markAsPaid = (item) => {
+          if (item.status === 'paid' || item.status === 'received') return;
+          item.status = item.type === 'income' ? 'received' : 'paid';
+          applyAccountImpact(item);
+          saveToStorage('Lançamento liquidado!');
+          nextTick(() => renderCharts());
+        };
+
+        const deleteTransaction = (id) => {
+          const tx = transactions.value.find(t => t.id === id);
+          if (!tx) return;
+          if (!confirm(`Excluir "${tx.description}" (${formatCurrency(tx.amount)})?`)) return;
+          revertAccountImpact(tx);
+          transactions.value = transactions.value.filter(t => t.id !== id);
+          if (tx.installmentId && !transactions.value.some(t => t.installmentId === tx.installmentId)) {
+            installments.value = installments.value.filter(i => i.id !== tx.installmentId);
+          }
+          saveToStorage('Lançamento excluído.');
+          nextTick(() => renderCharts());
+        };
+
+        const deleteInstallmentGroup = (installmentId) => {
+          const inst = installments.value.find(i => i.id === installmentId);
+          if (!confirm(`Excluir TODAS as parcelas de "${inst?.description || 'este parcelamento'}"?`)) return;
+          transactions.value.filter(t => t.installmentId === installmentId).forEach(t => revertAccountImpact(t));
+          transactions.value = transactions.value.filter(t => t.installmentId !== installmentId);
+          installments.value = installments.value.filter(i => i.id !== installmentId);
+          saveToStorage('Parcelamento excluído.');
+          nextTick(() => renderCharts());
+        };
+
+        // ================= GRÁFICOS =================
+        let flowChartInstance = null;
+        let donutChartInstance = null;
+
         const renderCharts = () => {
           const flowCanvas = document.getElementById('flowHistoryChart');
           if (flowCanvas) {
             const labels = [], incomeData = [], expenseData = [];
             for (let i = 5; i >= 0; i--) {
               const d = new Date(currentDate.value.getFullYear(), currentDate.value.getMonth() - i, 1);
-              const mName = d.toLocaleString('pt-BR', { month: 'short' });
+              const mName = d.toLocaleString('pt-BR', { month: 'short' }).replace('.', '');
               labels.push(mName.charAt(0).toUpperCase() + mName.slice(1));
               const txs = getDashboardTransactionsForMonth(d.getFullYear(), d.getMonth());
-              incomeData.push(txs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0));
-              expenseData.push(txs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0));
+              incomeData.push(round2(txs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)));
+              expenseData.push(round2(txs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)));
             }
             if (flowChartInstance) flowChartInstance.destroy();
-            flowChartInstance = new Chart(flowCanvas, { type: 'bar', data: { labels, datasets: [{ label: 'Receitas', data: incomeData, backgroundColor: '#10b981', borderRadius: 6 }, { label: 'Despesas', data: expenseData, backgroundColor: '#f43f5e', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: isDark.value ? '#cbd5e1' : '#475569' } } }, scales: { x: { ticks: { color: isDark.value ? '#94a3b8' : '#64748b' }, grid: { display: false } }, y: { ticks: { color: isDark.value ? '#94a3b8' : '#64748b' }, grid: { color: isDark.value ? '#334155' : '#f1f5f9' } } } } });
+            flowChartInstance = new Chart(flowCanvas, {
+              type: 'bar',
+              data: {
+                labels,
+                datasets: [
+                  { label: 'Receitas', data: incomeData, backgroundColor: '#10b981', borderRadius: 6 },
+                  { label: 'Despesas', data: expenseData, backgroundColor: '#f43f5e', borderRadius: 6 }
+                ]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                  legend: { position: 'top', labels: { color: isDark.value ? '#cbd5e1' : '#475569' } },
+                  tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}` } }
+                },
+                scales: {
+                  x: { ticks: { color: isDark.value ? '#94a3b8' : '#64748b' }, grid: { display: false } },
+                  y: { ticks: { color: isDark.value ? '#94a3b8' : '#64748b', callback: (v) => 'R$ ' + v }, grid: { color: isDark.value ? '#334155' : '#f1f5f9' } }
+                }
+              }
+            });
           }
 
           const donutCanvas = document.getElementById('categoryDonutChart');
@@ -1389,37 +2257,102 @@
             const catMap = {};
             dashboardTransactions.value.filter(t => t.type === 'expense').forEach(t => {
               const cName = getCategoryName(t.categoryId);
-              catMap[cName] = (catMap[cName] || 0) + Number(t.amount);
+              catMap[cName] = round2((catMap[cName] || 0) + Number(t.amount));
             });
-            const labels = Object.keys(catMap), data = Object.values(catMap);
+            const entries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+            const labels = entries.map(e => e[0]);
+            const data = entries.map(e => e[1]);
+            const hasData = data.length > 0;
+
             if (donutChartInstance) donutChartInstance.destroy();
-            donutChartInstance = new Chart(donutCanvas, { type: 'doughnut', data: { labels: labels.length ? labels : ['Sem Gastos'], datasets: [{ data: data.length ? data : [1], backgroundColor: ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#94a3b8'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, color: isDark.value ? '#cbd5e1' : '#475569', font: { size: 10 } } } }, cutout: '70%' } });
+            donutChartInstance = new Chart(donutCanvas, {
+              type: 'doughnut',
+              data: {
+                labels: hasData ? labels : ['Sem Gastos'],
+                datasets: [{
+                  data: hasData ? data : [1],
+                  backgroundColor: hasData ? ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#14b8a6', '#f97316', '#94a3b8'] : ['#334155'],
+                  borderWidth: 0
+                }]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                  legend: { position: 'bottom', labels: { boxWidth: 10, color: isDark.value ? '#cbd5e1' : '#475569', font: { size: 10 } } },
+                  tooltip: { callbacks: { label: (ctx) => hasData ? `${ctx.label}: ${formatCurrency(ctx.parsed)}` : 'Sem gastos no período' } }
+                },
+                cutout: '70%'
+              }
+            });
           }
         };
 
+        // ================= WATCHERS & LIFECYCLE =================
         watch(currentTab, (newTab) => { if (newTab === 'dashboard') nextTick(() => renderCharts()); });
-        watch([dashboardViewMode, dashboardOwner], () => { if (currentTab.value === 'dashboard') nextTick(() => renderCharts()); });
-        
-        onMounted(() => { 
-          auth.onAuthStateChanged((user) => { 
-            if (user) { isAuthenticated.value = true; isLoggingIn.value = false; initializeStorage(); } 
-            else { isAuthenticated.value = false; isLoggingIn.value = false; } 
-          }); 
+        watch(dashboardViewMode, (v) => { setPref('fluxo_dash_view', v); if (currentTab.value === 'dashboard') nextTick(() => renderCharts()); });
+        watch(dashboardOwner, (v) => { setPref('fluxo_dash_owner', v); if (currentTab.value === 'dashboard') nextTick(() => renderCharts()); });
+        watch(filterViewMode, (v) => setPref('fluxo_tx_view', v));
+        watch(selectedReportCard, (v) => { setPref('fluxo_report_card', v); loadBankInvoiceAmount(); });
+        watch(currentMonthKey, () => loadBankInvoiceAmount());
+        watch(bankInvoiceAmount, (v) => { if (selectedReportCard.value) setPref(bankAmountStorageKey.value, v === null ? '' : String(v)); });
+
+        watch(() => txForm.value.type, (newType) => {
+          if (newType === 'transfer') return;
+          const valid = availableCategories.value.some(c => c.id === txForm.value.categoryId);
+          if (!valid) txForm.value.categoryId = availableCategories.value[0]?.id || '';
+        });
+
+        const handleKeydown = (e) => {
+          if (e.key === 'Escape' && activeModal.value) {
+            if (activeModal.value === 'category') closeCategoryModal();
+            else if (activeModal.value === 'installment_prompt') activeModal.value = 'transaction';
+            else closeActiveModal();
+          }
+        };
+
+        onMounted(() => {
+          applyTheme();
+          loadBankInvoiceAmount();
+          window.addEventListener('keydown', handleKeydown);
+          auth.onAuthStateChanged((user) => {
+            if (user) {
+              isAuthenticated.value = true;
+              isLoggingIn.value = false;
+              initializeStorage();
+            } else {
+              isAuthenticated.value = false;
+              isLoggingIn.value = false;
+            }
+          });
+        });
+
+        onUnmounted(() => {
+          window.removeEventListener('keydown', handleKeydown);
+          if (activeDataRef) activeDataRef.off();
         });
 
         return {
-          appName, appIcon, isAuthenticated, isLoggingIn, loginEmail, loginPassword, loginError, handleLogin, handleGoogleLogin, handleLogout,
-          getBankLogo, isDark, currentTab, tabs, currentMonthFormatted, changeMonth, toggleTheme, formatCurrency, formatDate,
-          dashboardViewMode, dashboardOwner, dashboardMetrics, dashboardCardsSummary,
-          accounts, creditCards, categories, transactions, installments, totalAccountsBalance, monthMetrics, projectedMonthEndBalance, totalFutureInstallmentsAmount,
-          filteredTransactions, filteredTotals, selectedCardCycleInfo, installmentSummaryList, getCategoryName, getAccountName, getCardName, getCardBank, getCardSpent, getCardSpentByOwner, getCategoryMonthlySpent, translateStatus,
-          searchQuery, filterViewMode, filterType, filterCategory, filterSubCategory, filterOwner, filterStatus, filterInstallment, filterCard, availableSubCategories, 
-          activeModal, openModal, txForm, txPaymentMethod, txIsPaid, availableCategories, editingTransactionId, editTransaction,
-          saveTransaction, executeTransactionSave, markAsPaid, deleteTransaction, deleteInstallmentGroup, categoryForm, saveCategory, openCategoryFromTransaction, closeCategoryModal, editCategory, deleteCategory, accountForm, saveAccount, editAccount, deleteAccount, cardForm, saveCard, editCard, deleteCard,
-          selectedReportCard, currentInvoiceDetails, invoiceTransactions, invoiceTotal, invoiceTotalMeu, invoiceTotalPais, invoiceDateForm, openInvoiceDateModal, saveInvoiceDates,
-          invoiceFilter, filteredInvoiceTransactions, printReport, exportPDF,
-          uniqueDescriptions, isInstallmentCheckbox, txInstallmentsCount, isRecurringCheckbox, recurringCount,
-          editingCategoryId, editingAccountId, editingCardId
+          appName, appIcon, isAuthenticated, isLoggingIn, isLoadingData, isSaving, loginEmail, loginPassword, loginError, handleLogin, handleGoogleLogin, handleLogout,
+          toasts, dismissToast,
+          getBankLogo, failedLogos, onLogoError, isDark, currentTab, tabs, currentMonthFormatted, changeMonth, goToCurrentMonth, toggleTheme, formatCurrency, formatDate,
+          dashboardViewMode, dashboardOwner, dashboardMetrics, dashboardCardsSummary, openCardReport,
+          accounts, creditCards, categories, transactions, installments, totalAccountsBalance, projectedMonthEndBalance, totalFutureInstallmentsAmount,
+          filteredTransactions, filteredTotals, selectedCardCycleInfo, hasActiveFilters, clearFilters, sortKey, sortDir, toggleSort, exportCSV, exportBackupJSON,
+          installmentStatusFilter, installmentOwnerFilter, filteredInstallmentSummaryList,
+          getCategoryName, getAccountName, getCardName, getCardBank, getCardSpent, getCardSpentByOwner, getCardCycleDates, translateStatus,
+          searchQuery, filterViewMode, filterType, filterCategory, filterSubCategory, filterOwner, filterStatus, filterInstallment, filterCard, availableSubCategories,
+          activeModal, closeActiveModal, openModal, descriptionInputRef, txForm, txPaymentMethod, txIsPaid, availableCategories, editingTransactionId, editTransaction,
+          saveTransaction, executeTransactionSave, keepModalOpenAfterSave, onDescriptionChange, autoFillNotice,
+          markAsPaid, deleteTransaction, deleteInstallmentGroup,
+          categoryForm, saveCategory, openCategoryFromTransaction, closeCategoryModal, editCategory, deleteCategory, editingCategoryId,
+          accountForm, saveAccount, editAccount, deleteAccount, editingAccountId,
+          cardForm, saveCard, editCard, deleteCard, editingCardId,
+          selectedReportCard, currentInvoiceDetails, reportHeaderTitle, reportGeneratedAt, invoiceTransactions, invoiceTotal, invoiceTotalMeu, invoiceTotalPais,
+          invoiceFilter, filteredInvoiceTransactions, displayedInvoiceTotal, reconciledStats, toggleReconciled, bankInvoiceAmount, invoiceDifference,
+          pendingInvoiceStats, openPayInvoiceModal, payInvoiceForm, confirmPayInvoice,
+          invoiceDateForm, openInvoiceDateModal, saveInvoiceDates, printReport, exportPDF, isExportingPdf,
+          uniqueDescriptions, isInstallmentCheckbox, txInstallmentsCount, txInstallmentValueMode, installmentPreview, isRecurringCheckbox, recurringCount
         };
       }
     }).mount('#app');
