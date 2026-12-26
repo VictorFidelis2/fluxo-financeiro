@@ -2,7 +2,7 @@
 <html lang="pt-BR" class="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -45,6 +45,9 @@
 
   <style>
     body { font-family: 'Inter', sans-serif; }
+    .num-tabular { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.4); border-radius: 4px; }
@@ -117,13 +120,14 @@
     <div v-else class="flex flex-col min-h-screen w-full">
 
       <!-- Top Navigation Bar -->
-      <header class="sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 lg:px-8 py-3.5 no-print">
+      <header class="sticky top-0 z-40 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 lg:px-8 py-3 no-print">
         <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 overflow-hidden p-1.5 shrink-0">
+          <!-- Brand -->
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 overflow-hidden p-1.5 shrink-0">
               <img :src="appIcon" class="w-full h-full object-contain filter invert" alt="Logo">
             </div>
-            <div class="hidden sm:block">
+            <div class="hidden md:block min-w-0">
               <div class="flex items-center gap-2">
                 <h1 class="text-base font-bold tracking-tight text-slate-900 dark:text-white leading-tight">{{ appName }}</h1>
                 <span v-if="isSaving" class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-500 font-semibold animate-pulse">Salvando...</span>
@@ -132,48 +136,103 @@
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5 sm:gap-2.5">
-            <div class="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
-              <button @click="changeMonth(-1)" class="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-600 dark:text-slate-300" title="Mês anterior">
+          <!-- Seletor de Período (com salto rápido Mês/Ano + botão Atual) -->
+          <div class="flex items-center gap-1.5 relative">
+            <div class="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl p-1 border border-slate-200 dark:border-slate-700">
+              <button @click="changeMonth(-1)" type="button" class="w-8 h-8 flex items-center justify-center hover:bg-white dark:hover:bg-slate-700 rounded-lg transition text-slate-600 dark:text-slate-300" title="Período anterior">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
               </button>
-              <button @click="goToCurrentMonth" class="px-2 sm:px-3 text-[10px] sm:text-xs font-semibold uppercase tracking-wider min-w-[90px] sm:min-w-[125px] text-center hover:text-indigo-500 transition" title="Voltar para o mês atual">
-                {{ currentMonthFormatted }}
+              <button @click="toggleMonthPicker" type="button" class="px-2 sm:px-3 h-8 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider min-w-[96px] sm:min-w-[140px] text-center hover:text-indigo-500 transition rounded-lg" title="Selecionar mês e ano">
+                <span class="sm:hidden">{{ currentMonthShort }}</span>
+                <span class="hidden sm:inline">{{ currentMonthFormatted }}</span>
+                <svg class="w-3 h-3 opacity-60 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
               </button>
-              <button @click="changeMonth(1)" class="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-600 dark:text-slate-300" title="Próximo mês">
+              <button @click="changeMonth(1)" type="button" class="w-8 h-8 flex items-center justify-center hover:bg-white dark:hover:bg-slate-700 rounded-lg transition text-slate-600 dark:text-slate-300" title="Próximo período">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
               </button>
             </div>
 
-            <button @click="exportBackupJSON" class="p-2 text-slate-500 hover:text-indigo-600 transition hidden md:inline-flex" title="Baixar Backup JSON">
+            <button v-if="!isCurrentMonth" @click="goToCurrentMonth" type="button"
+              class="h-10 px-2.5 rounded-xl text-[11px] font-bold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25 transition whitespace-nowrap"
+              title="Voltar para o mês atual">
+              Atual
+            </button>
+
+            <!-- Popover Mês/Ano -->
+            <div v-if="showMonthPicker" @click.stop class="absolute left-1/2 -translate-x-1/2 top-12 z-50 w-64 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl p-3">
+              <div class="flex items-center justify-between mb-2.5">
+                <button @click="monthPickerYear--" type="button" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300">‹</button>
+                <span class="text-sm font-bold text-slate-900 dark:text-white num-tabular">{{ monthPickerYear }}</span>
+                <button @click="monthPickerYear++" type="button" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300">›</button>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button v-for="(mLabel, idx) in MONTH_SHORT" :key="mLabel" @click="selectMonthYear(monthPickerYear, idx)" type="button"
+                  :class="['py-2 rounded-lg text-xs font-semibold transition relative',
+                    currentDate.getFullYear() === monthPickerYear && currentDate.getMonth() === idx
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300']">
+                  {{ mLabel }}
+                  <span v-if="todayMonthKey === `${monthPickerYear}-${String(idx + 1).padStart(2, '0')}`" class="w-1.5 h-1.5 rounded-full bg-emerald-400 absolute top-1 right-1"></span>
+                </button>
+              </div>
+              <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <button @click="goToCurrentMonth" type="button" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Ir para mês atual</button>
+                <button @click="showMonthPicker = false" type="button" class="text-[11px] text-slate-400 hover:text-slate-600">Fechar</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ações -->
+          <div class="flex items-center gap-1.5 sm:gap-2 relative">
+            <button @click="exportBackupJSON" type="button" class="w-9 h-9 items-center justify-center text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition hidden md:inline-flex" title="Baixar Backup JSON">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
             </button>
 
-            <button @click="toggleTheme" class="p-2 text-slate-500 hover:text-indigo-600 transition" title="Alternar Tema">
+            <button @click="toggleTheme" type="button" class="w-9 h-9 items-center justify-center text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition hidden sm:inline-flex" title="Alternar Tema">
               <svg v-if="isDark" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
               <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
             </button>
 
-            <button @click="openModal('transaction')" class="flex items-center gap-1 sm:gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-3 sm:px-4 py-2 rounded-lg font-medium text-xs sm:text-sm shadow-md shadow-indigo-600/25 transition">
+            <button @click="openModal('transaction')" type="button" class="h-10 flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 sm:px-4 rounded-xl font-semibold text-xs sm:text-sm shadow-md shadow-indigo-600/25 transition shrink-0">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               <span class="hidden sm:inline">Nova Movimentação</span>
               <span class="sm:hidden">Novo</span>
             </button>
 
-            <button @click="handleLogout" class="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg transition text-xs sm:text-sm font-semibold" title="Sair">Sair</button>
+            <button @click="handleLogout" type="button" class="hidden sm:inline-flex h-10 items-center px-3 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition text-xs sm:text-sm font-semibold" title="Sair">Sair</button>
+
+            <!-- Menu compacto Mobile (Tema, Backup, Sair) -->
+            <button @click="showMobileMenu = !showMobileMenu" type="button" class="sm:hidden w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700" title="Mais opções">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01"/></svg>
+            </button>
+
+            <div v-if="showMobileMenu" class="sm:hidden absolute right-0 top-12 z-50 w-48 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 text-xs">
+              <button @click="toggleTheme(); showMobileMenu = false" type="button" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between font-semibold">
+                <span>{{ isDark ? 'Modo Claro' : 'Modo Escuro' }}</span>
+                <span>{{ isDark ? '☀️' : '🌙' }}</span>
+              </button>
+              <button @click="exportBackupJSON(); showMobileMenu = false" type="button" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between font-semibold">
+                <span>Baixar Backup JSON</span>
+                <span>⬇</span>
+              </button>
+              <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
+              <button @click="showMobileMenu = false; handleLogout()" type="button" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-500/10 text-rose-500 font-bold">
+                Sair da Conta
+              </button>
+            </div>
           </div>
         </div>
 
-        <nav class="max-w-7xl mx-auto flex items-center gap-2 mt-3 pt-2 border-t border-slate-200/50 dark:border-slate-800/50 overflow-x-auto text-sm">
-          <button v-for="tab in tabs" :key="tab.id" @click="currentTab = tab.id"
-            :class="['px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors',
-              currentTab === tab.id ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200']">
+        <nav class="max-w-7xl mx-auto flex items-center gap-1.5 mt-3 pt-2 border-t border-slate-200/50 dark:border-slate-800/50 overflow-x-auto no-scrollbar text-xs sm:text-sm">
+          <button v-for="tab in tabs" :key="tab.id" @click="currentTab = tab.id" type="button"
+            :class="['px-3 py-2 rounded-xl font-medium whitespace-nowrap transition-colors',
+              currentTab === tab.id ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/40']">
             {{ tab.name }}
           </button>
         </nav>
       </header>
 
-      <main class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6">
+      <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 lg:px-8 py-5 sm:py-6" @click="showMonthPicker = false; showMobileMenu = false">
 
         <!-- LOADING INICIAL -->
         <div v-if="isLoadingData" class="py-20 flex flex-col items-center justify-center gap-3 text-slate-400">
@@ -184,119 +243,327 @@
         <template v-else>
 
         <!-- ================= TAB: DASHBOARD ================= -->
-        <section v-if="currentTab === 'dashboard'" class="space-y-6">
+        <section v-if="currentTab === 'dashboard'" class="space-y-5 sm:space-y-6">
 
-          <!-- BARRA DE FILTROS DO DASHBOARD -->
-          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <!-- BARRA DE CONTEXTO DO DASHBOARD (Segmented Controls de 1 toque) -->
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-sm font-bold text-slate-900 dark:text-white">Visão Geral</span>
-              <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold">
-                {{ dashboardViewMode === 'invoice' ? 'Contas do Mês + Ciclo das Faturas' : 'Mês Calendário' }}
+              <span :class="['text-[11px] px-2.5 py-0.5 rounded-full font-bold border', periodStatusInfo.badgeClass]">
+                {{ periodStatusInfo.label }}
+              </span>
+              <span class="text-[11px] text-slate-400 hidden sm:inline">
+                • Comparando vs. <strong class="text-slate-600 dark:text-slate-300">{{ previousPeriodLabel }}</strong>
               </span>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto text-xs">
-              <select v-model="dashboardViewMode" :class="['border rounded-lg px-3 py-2 font-semibold transition flex-1 sm:flex-none', dashboardViewMode === 'invoice' ? 'bg-indigo-50 dark:bg-indigo-950/80 border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700']">
-                <option value="month">📅 Mês Calendário</option>
-                <option value="invoice">📄 Ciclo da Fatura</option>
-              </select>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto text-xs">
+              <!-- Alternância Ciclo vs. Calendário (Sincronizada com Lançamentos) -->
+              <div class="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
+                <button @click="periodViewMode = 'month'" type="button"
+                  :class="['flex-1 sm:flex-none px-3 py-1.5 rounded-lg font-semibold transition whitespace-nowrap',
+                    periodViewMode === 'month' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">
+                  📅 Mês Calendário
+                </button>
+                <button @click="periodViewMode = 'invoice'" type="button"
+                  :class="['flex-1 sm:flex-none px-3 py-1.5 rounded-lg font-semibold transition whitespace-nowrap',
+                    periodViewMode === 'invoice' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">
+                  📄 Ciclo da Fatura
+                </button>
+              </div>
 
-              <div class="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 flex-1 sm:flex-none">
-                <button @click="dashboardOwner = 'all'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'all' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">Todos</button>
-                <button @click="dashboardOwner = 'meu'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'meu' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">Meu</button>
-                <button @click="dashboardOwner = 'pais'" :class="['flex-1 sm:flex-none px-3 py-1 rounded-md font-semibold transition', dashboardOwner === 'pais' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">Pais</button>
+              <!-- Filtro de Responsável (Meu / Pais) -->
+              <div class="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
+                <button @click="dashboardOwner = 'all'" type="button" :class="['flex-1 sm:flex-none px-3 py-1.5 rounded-lg font-semibold transition', dashboardOwner === 'all' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">Todos</button>
+                <button @click="dashboardOwner = 'meu'" type="button" :class="['flex-1 sm:flex-none px-3 py-1.5 rounded-lg font-semibold transition', dashboardOwner === 'meu' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">Meu</button>
+                <button @click="dashboardOwner = 'pais'" type="button" :class="['flex-1 sm:flex-none px-3 py-1.5 rounded-lg font-semibold transition', dashboardOwner === 'pais' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300']">Pais</button>
               </div>
             </div>
           </div>
 
-          <!-- CARDS DE RESUMO -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Saldo em Contas</span>
-              <div class="mt-2 flex items-baseline justify-between">
-                <span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ formatCurrency(totalAccountsBalance) }}</span>
+          <!-- CARDS DE RESUMO COM COMPARAÇÃO VS. PERÍODO ANTERIOR -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+            <!-- Saldo em Contas -->
+            <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Saldo em Contas</span>
+                <span v-if="dashboardOwner !== 'all'" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold">Geral</span>
               </div>
-              <p class="text-[11px] text-slate-400 mt-1">
-                Projetado fim do mês: <strong :class="projectedMonthEndBalance >= 0 ? 'text-slate-600 dark:text-slate-300' : 'text-rose-500'">{{ formatCurrency(projectedMonthEndBalance) }}</strong>
+              <div class="mt-2">
+                <span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white num-tabular">{{ formatCurrency(totalAccountsBalance) }}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-2 num-tabular">
+                Projetado fim do período: <strong :class="projectedMonthEndBalance >= 0 ? 'text-slate-700 dark:text-slate-200' : 'text-rose-500'">{{ formatCurrency(projectedMonthEndBalance) }}</strong>
               </p>
             </div>
 
-            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Entradas no Período</span>
-              <div class="mt-2 flex items-baseline justify-between">
-                <span class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">+{{ formatCurrency(dashboardMetrics.totalIncome) }}</span>
+            <!-- Entradas -->
+            <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Entradas</span>
+                <span v-if="periodComparison.income.diff !== 0"
+                  :class="['text-[10px] px-1.5 py-0.5 rounded-md font-bold num-tabular',
+                    periodComparison.income.diff > 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400']">
+                  {{ periodComparison.income.diff > 0 ? '▲' : '▼' }}
+                  {{ periodComparison.income.pct !== null ? `${Math.abs(periodComparison.income.pct).toFixed(1)}%` : 'Novo' }}
+                </span>
               </div>
-              <p class="text-[11px] text-slate-400 mt-1">
-                Receb: <strong class="text-emerald-600/80 dark:text-emerald-400/80">{{ formatCurrency(dashboardMetrics.incomeRealized) }}</strong> • Pend: <strong class="text-amber-500">{{ formatCurrency(dashboardMetrics.incomePending) }}</strong>
-              </p>
+              <div class="mt-2">
+                <span class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 num-tabular">+{{ formatCurrency(dashboardMetrics.totalIncome) }}</span>
+              </div>
+              <div class="mt-2 space-y-0.5 text-[11px] text-slate-400 num-tabular">
+                <p>Receb: <strong class="text-emerald-600/90 dark:text-emerald-400/90">{{ formatCurrency(dashboardMetrics.incomeRealized) }}</strong> • Pend: <strong class="text-amber-500">{{ formatCurrency(dashboardMetrics.incomePending) }}</strong></p>
+                <p v-if="periodComparison.income.previous > 0 || periodComparison.income.diff !== 0" class="text-[10px] text-slate-400">
+                  vs. {{ previousPeriodLabel }}: {{ periodComparison.income.diff >= 0 ? '+' : '' }}{{ formatCurrency(periodComparison.income.diff) }}
+                </p>
+              </div>
             </div>
 
-            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                {{ dashboardViewMode === 'invoice' ? 'Despesas + Faturas' : 'Despesas no Mês' }}
-              </span>
-              <div class="mt-2 flex items-baseline justify-between">
-                <span class="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400">-{{ formatCurrency(dashboardMetrics.totalExpense) }}</span>
+            <!-- Despesas -->
+            <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  {{ periodViewMode === 'invoice' ? 'Despesas + Faturas' : 'Despesas no Mês' }}
+                </span>
+                <span v-if="periodComparison.expense.diff !== 0"
+                  :class="['text-[10px] px-1.5 py-0.5 rounded-md font-bold num-tabular',
+                    periodComparison.expense.diff < 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400']">
+                  {{ periodComparison.expense.diff > 0 ? '▲' : '▼' }}
+                  {{ periodComparison.expense.pct !== null ? `${Math.abs(periodComparison.expense.pct).toFixed(1)}%` : 'Novo' }}
+                </span>
               </div>
-              <p class="text-[11px] text-slate-400 mt-1">
-                Pago: <strong class="text-slate-600 dark:text-slate-300">{{ formatCurrency(dashboardMetrics.expenseRealized) }}</strong> • Pend: <strong class="text-amber-500">{{ formatCurrency(dashboardMetrics.expensePending) }}</strong>
-              </p>
+              <div class="mt-2">
+                <span class="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400 num-tabular">-{{ formatCurrency(dashboardMetrics.totalExpense) }}</span>
+              </div>
+              <div class="mt-2 space-y-0.5 text-[11px] text-slate-400 num-tabular">
+                <p>Pago: <strong class="text-slate-700 dark:text-slate-200">{{ formatCurrency(dashboardMetrics.expenseRealized) }}</strong> • Pend: <strong class="text-amber-500">{{ formatCurrency(dashboardMetrics.expensePending) }}</strong></p>
+                <p v-if="periodComparison.expense.previous > 0 || periodComparison.expense.diff !== 0" class="text-[10px] text-slate-400">
+                  vs. {{ previousPeriodLabel }}: {{ periodComparison.expense.diff >= 0 ? '+' : '' }}{{ formatCurrency(periodComparison.expense.diff) }}
+                </p>
+              </div>
             </div>
 
-            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Resultado do Período</span>
-              <div class="mt-2 flex items-baseline justify-between">
-                <span class="text-2xl font-bold tracking-tight" :class="dashboardMetrics.netSavings >= 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600 dark:text-rose-400'">{{ formatCurrency(dashboardMetrics.netSavings) }}</span>
+            <!-- Resultado -->
+            <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Resultado do Período</span>
+                <span v-if="periodComparison.net.diff !== 0"
+                  :class="['text-[10px] px-1.5 py-0.5 rounded-md font-bold num-tabular',
+                    periodComparison.net.diff > 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400']">
+                  {{ periodComparison.net.diff > 0 ? '▲' : '▼' }} {{ formatCurrency(Math.abs(periodComparison.net.diff)) }}
+                </span>
               </div>
-              <p class="text-[11px] text-slate-400 mt-1">
+              <div class="mt-2">
+                <span class="text-2xl font-bold tracking-tight num-tabular" :class="dashboardMetrics.netSavings >= 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600 dark:text-rose-400'">{{ formatCurrency(dashboardMetrics.netSavings) }}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-2 num-tabular">
                 Taxa de economia: <strong :class="dashboardMetrics.savingsRate >= 0 ? 'text-emerald-500' : 'text-rose-500'">{{ dashboardMetrics.savingsRate.toFixed(1) }}%</strong>
               </p>
             </div>
           </div>
 
-          <!-- INDICADOR DE PARCELAS FUTURAS + RESUMO POR CARTÃO -->
-          <div v-if="dashboardCardsSummary.length > 0" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <!-- INSIGHTS RÁPIDOS: DIVISÃO MEU vs. PAIS + COMPOSIÇÃO DAS DESPESAS -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Destaque Rápido Meu vs. Pais -->
+            <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Divisão por Responsável</h3>
+                  <p class="text-[11px] text-slate-400">Toque em Meu ou Pais para filtrar todo o Dashboard</p>
+                </div>
+                <span class="text-xs font-bold text-slate-500 dark:text-slate-300 num-tabular">{{ formatCurrency(dashboardOwnerSplit.total) }}</span>
+              </div>
+
+              <!-- Barra proporcional -->
+              <div class="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+                <div class="h-full bg-indigo-500 transition-all duration-300" :style="{ width: dashboardOwnerSplit.meuPct + '%' }" :title="`Meu: ${dashboardOwnerSplit.meuPct}%`"></div>
+                <div class="h-full bg-purple-500 transition-all duration-300" :style="{ width: dashboardOwnerSplit.paisPct + '%' }" :title="`Pais: ${dashboardOwnerSplit.paisPct}%`"></div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <button @click="toggleDashboardOwnerFilter('meu')" type="button"
+                  :class="['text-left p-3 rounded-xl border transition',
+                    dashboardOwner === 'meu'
+                      ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 ring-1 ring-indigo-500/40'
+                      : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200/70 dark:border-slate-700/70 hover:border-indigo-400']">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-indigo-500"></span> Meu
+                    </span>
+                    <span class="font-bold text-slate-500 num-tabular">{{ dashboardOwnerSplit.meuPct.toFixed(1) }}%</span>
+                  </div>
+                  <p class="text-base font-bold text-slate-900 dark:text-white mt-1 num-tabular">{{ formatCurrency(dashboardOwnerSplit.meu) }}</p>
+                </button>
+
+                <button @click="toggleDashboardOwnerFilter('pais')" type="button"
+                  :class="['text-left p-3 rounded-xl border transition',
+                    dashboardOwner === 'pais'
+                      ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 ring-1 ring-purple-500/40'
+                      : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200/70 dark:border-slate-700/70 hover:border-purple-400']">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-purple-500"></span> Pais
+                    </span>
+                    <span class="font-bold text-slate-500 num-tabular">{{ dashboardOwnerSplit.paisPct.toFixed(1) }}%</span>
+                  </div>
+                  <p class="text-base font-bold text-slate-900 dark:text-white mt-1 num-tabular">{{ formatCurrency(dashboardOwnerSplit.pais) }}</p>
+                </button>
+              </div>
+            </div>
+
+            <!-- Composição das Despesas: Parcelados vs. Recorrentes/Fixos vs. Avulsos -->
+            <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Composição das Despesas</h3>
+                  <p class="text-[11px] text-slate-400">
+                    Comprometido (Parcelados + Fixos): <strong class="text-slate-700 dark:text-slate-200 num-tabular">{{ dashboardExpenseComposition.committedPct.toFixed(1) }}%</strong>
+                  </p>
+                </div>
+                <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 font-semibold">
+                  {{ dashboardOwner === 'all' ? 'Todos' : dashboardOwner === 'meu' ? 'Meu' : 'Pais' }}
+                </span>
+              </div>
+
+              <!-- Barra empilhada 3 segmentos -->
+              <div class="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+                <div class="h-full bg-amber-500 transition-all duration-300" :style="{ width: dashboardExpenseComposition.installmentPct + '%' }" title="Parcelados"></div>
+                <div class="h-full bg-sky-500 transition-all duration-300" :style="{ width: dashboardExpenseComposition.recurringPct + '%' }" title="Fixos / Recorrentes"></div>
+                <div class="h-full bg-rose-500 transition-all duration-300" :style="{ width: dashboardExpenseComposition.oneoffPct + '%' }" title="Avulsos / Variáveis"></div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60">
+                  <div class="flex items-center justify-between text-[10px] text-slate-500">
+                    <span class="flex items-center gap-1 font-semibold"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Parcelados</span>
+                    <span class="num-tabular">{{ dashboardExpenseComposition.installmentPct.toFixed(0) }}%</span>
+                  </div>
+                  <p class="font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm num-tabular">{{ formatCurrency(dashboardExpenseComposition.installment) }}</p>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60">
+                  <div class="flex items-center justify-between text-[10px] text-slate-500">
+                    <span class="flex items-center gap-1 font-semibold"><span class="w-2 h-2 rounded-full bg-sky-500"></span>Fixos</span>
+                    <span class="num-tabular">{{ dashboardExpenseComposition.recurringPct.toFixed(0) }}%</span>
+                  </div>
+                  <p class="font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm num-tabular">{{ formatCurrency(dashboardExpenseComposition.recurring) }}</p>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60">
+                  <div class="flex items-center justify-between text-[10px] text-slate-500">
+                    <span class="flex items-center gap-1 font-semibold"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Avulsos</span>
+                    <span class="num-tabular">{{ dashboardExpenseComposition.oneoffPct.toFixed(0) }}%</span>
+                  </div>
+                  <p class="font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm num-tabular">{{ formatCurrency(dashboardExpenseComposition.oneoff) }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FATURAS POR CARTÃO (COM STATUS DO CICLO, DELTA, MEU/PAIS E CONFERÊNCIA) -->
+          <div v-if="dashboardCardsSummary.length > 0" class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
               <div>
                 <h3 class="text-sm font-bold text-slate-900 dark:text-white">Faturas por Cartão — Ciclo {{ currentMonthFormatted }}</h3>
-                <p class="text-[11px] text-slate-400">Clique em um cartão para abrir a conferência detalhada em Relatórios</p>
+                <p class="text-[11px] text-slate-400">Clique em um cartão para abrir a conciliação detalhada em Relatórios</p>
               </div>
-              <div class="flex flex-wrap items-center gap-3 text-xs">
-                <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300">
-                  Parcelas futuras pendentes: <strong class="text-rose-500">{{ formatCurrency(totalFutureInstallmentsAmount) }}</strong>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 num-tabular">
+                  Parcelas futuras: <strong class="text-rose-500">{{ formatCurrency(totalFutureInstallmentsAmount) }}</strong>
                 </span>
-                <span class="text-slate-400">
-                  Filtro: <strong class="text-indigo-500">{{ dashboardOwner === 'all' ? 'Todos' : dashboardOwner === 'meu' ? 'Meu' : 'Pais' }}</strong>
+                <span class="px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold">
+                  Filtro: {{ dashboardOwner === 'all' ? 'Todos' : dashboardOwner === 'meu' ? 'Meu' : 'Pais' }}
                 </span>
               </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <button v-for="card in dashboardCardsSummary" :key="card.id" @click="openCardReport(card.id)" type="button"
-                class="text-left p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 hover:border-indigo-500 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/30 transition flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700 bg-white shrink-0">
-                    <img v-if="getBankLogo(card.bank) && !failedLogos[getBankLogo(card.bank)]" :src="getBankLogo(card.bank)" @error="onLogoError(getBankLogo(card.bank))" class="w-full h-full object-cover p-0.5" alt="">
-                    <span v-else class="w-full h-full flex items-center justify-center text-white text-xs font-bold" :style="{ backgroundColor: card.color || '#8b5cf6' }">{{ card.name.charAt(0).toUpperCase() }}</span>
+                class="text-left p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 hover:border-indigo-500 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/30 transition flex flex-col justify-between gap-2.5">
+                <div class="flex items-start justify-between gap-2 w-full">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-lg flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700 bg-white shrink-0">
+                      <img v-if="getBankLogo(card.bank || card.name) && !failedLogos[getBankLogo(card.bank || card.name)]" :src="getBankLogo(card.bank || card.name)" @error="onLogoError(getBankLogo(card.bank || card.name))" class="w-full h-full object-cover p-0.5" alt="">
+                      <span v-else class="w-full h-full flex items-center justify-center text-white text-xs font-bold" :style="{ backgroundColor: card.color || '#8b5cf6' }">{{ card.name.charAt(0).toUpperCase() }}</span>
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ card.name }}</p>
+                      <p class="text-[10px] text-slate-400 truncate">{{ card.statusSublabel }}</p>
+                    </div>
                   </div>
-                  <div class="min-w-0">
-                    <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ card.name }}</p>
-                    <p class="text-[10px] text-slate-400">Venc. {{ formatDate(card.dueDate) }}</p>
+                  <span :class="['text-[10px] px-1.5 py-0.5 rounded-md font-bold border shrink-0', card.statusBadgeClass]">
+                    {{ card.statusLabel }}
+                  </span>
+                </div>
+
+                <div class="flex items-baseline justify-between gap-2 w-full">
+                  <span class="text-lg font-bold text-rose-600 dark:text-rose-400 num-tabular">{{ formatCurrency(card.total) }}</span>
+                  <span v-if="card.delta.diff !== 0"
+                    :class="['text-[10px] font-bold num-tabular',
+                      card.delta.diff < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500']">
+                    {{ card.delta.diff > 0 ? '▲' : '▼' }}
+                    {{ card.delta.pct !== null ? `${Math.abs(card.delta.pct).toFixed(0)}%` : 'Novo' }}
+                  </span>
+                  <span v-else class="text-[10px] text-slate-400">Estável</span>
+                </div>
+
+                <!-- Mini divisão Meu/Pais + Status conferência -->
+                <div class="w-full space-y-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                  <div v-if="card.totalAll > 0" class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">
+                    <div class="h-full bg-indigo-500" :style="{ width: card.meuPct + '%' }"></div>
+                    <div class="h-full bg-purple-500" :style="{ width: card.paisPct + '%' }"></div>
+                  </div>
+                  <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 num-tabular">
+                    <span>Meu: <strong class="text-indigo-600 dark:text-indigo-400">{{ formatCurrency(card.meu) }}</strong></span>
+                    <span>Pais: <strong class="text-purple-600 dark:text-purple-400">{{ formatCurrency(card.pais) }}</strong></span>
+                  </div>
+                  <div v-if="card.totalCount > 0" class="flex items-center justify-between text-[10px] text-slate-400">
+                    <span>Conferidos: <strong class="text-emerald-600 dark:text-emerald-400">{{ card.reconciledCount }}/{{ card.totalCount }}</strong></span>
+                    <span>Fecha {{ formatShortDate(card.closingDate) }}</span>
                   </div>
                 </div>
-                <span class="text-sm font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">{{ formatCurrency(card.total) }}</span>
               </button>
             </div>
           </div>
 
-          <!-- GRÁFICOS -->
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
-              <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-4">Evolução Mensal (Últimos 6 meses)</h3>
-              <div class="h-64 relative"><canvas id="flowHistoryChart"></canvas></div>
+          <!-- GRÁFICOS INTERATIVOS -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
+            <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Evolução (Últimos 6 períodos)</h3>
+                  <p class="text-[11px] text-slate-400">Clique em uma barra para navegar diretamente para o período</p>
+                </div>
+                <div class="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700 text-[11px] self-start sm:self-auto">
+                  <button @click="flowChartMode = 'flow'" type="button" :class="['px-2.5 py-1 rounded-md font-semibold transition', flowChartMode === 'flow' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500']">Fluxo</button>
+                  <button @click="flowChartMode = 'cards'" type="button" :class="['px-2.5 py-1 rounded-md font-semibold transition', flowChartMode === 'cards' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500']">Por Cartão</button>
+                  <button @click="flowChartMode = 'owner'" type="button" :class="['px-2.5 py-1 rounded-md font-semibold transition', flowChartMode === 'owner' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500']">Meu vs. Pais</button>
+                </div>
+              </div>
+              <div class="h-64 sm:h-72 relative"><canvas id="flowHistoryChart"></canvas></div>
             </div>
-            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
-              <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-4">Despesas por Categoria</h3>
-              <div class="h-64 relative flex items-center justify-center"><canvas id="categoryDonutChart"></canvas></div>
+
+            <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-4">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Despesas por Categoria</h3>
+                <p class="text-[11px] text-slate-400">Top categorias e variação vs. {{ previousPeriodLabel }}</p>
+              </div>
+              <div class="h-44 relative flex items-center justify-center"><canvas id="categoryDonutChart"></canvas></div>
+              <div v-if="topCategoriesBreakdown.length > 0" class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div v-for="cat in topCategoriesBreakdown" :key="cat.name" class="space-y-1">
+                  <div class="flex items-center justify-between text-xs gap-2">
+                    <span class="flex items-center gap-1.5 min-w-0">
+                      <span class="w-2.5 h-2.5 rounded-full shrink-0" :style="{ backgroundColor: cat.color }"></span>
+                      <span class="truncate font-medium text-slate-700 dark:text-slate-200">{{ cat.name }}</span>
+                    </span>
+                    <div class="flex items-center gap-2 shrink-0 num-tabular">
+                      <span class="font-bold text-slate-900 dark:text-white">{{ formatCurrency(cat.amount) }}</span>
+                      <span class="text-[10px] text-slate-400 w-9 text-right">{{ cat.pct.toFixed(0) }}%</span>
+                    </div>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div class="h-full rounded-full" :style="{ width: cat.pct + '%', backgroundColor: cat.color }"></div>
+                  </div>
+                </div>
+              </div>
+              <p v-else class="text-xs text-slate-400 text-center py-2">Sem despesas registradas neste período.</p>
             </div>
           </div>
         </section>
@@ -304,55 +571,109 @@
         <!-- ================= TAB: LANÇAMENTOS ================= -->
         <section v-if="currentTab === 'transactions'" class="space-y-4">
           <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-              <div class="relative w-full md:w-80">
-                <input v-model="searchQuery" type="text" placeholder="Buscar descrição ou subgrupo..." class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <!-- Linha 1: Busca + Ações -->
+            <div class="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center justify-between">
+              <div class="relative flex-1 lg:max-w-sm">
+                <input v-model="searchQuery" type="text" placeholder="Buscar descrição ou subgrupo..." class="w-full h-10 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button v-if="hasActiveFilters" @click="clearFilters" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">
-                  ✕ Limpar Filtros
+
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <!-- Modo de Período Sincronizado -->
+                <div class="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 flex-1 sm:flex-none">
+                  <button @click="periodViewMode = 'month'" type="button"
+                    :class="['flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg font-semibold transition whitespace-nowrap',
+                      periodViewMode === 'month' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500']">
+                    📅 Calendário
+                  </button>
+                  <button @click="periodViewMode = 'invoice'" type="button"
+                    :class="['flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg font-semibold transition whitespace-nowrap',
+                      periodViewMode === 'invoice' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500']">
+                    📄 Ciclo Fatura
+                  </button>
+                </div>
+
+                <!-- Responsável (Meu / Pais) -->
+                <div class="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 flex-1 sm:flex-none">
+                  <button @click="filterOwner = 'all'" type="button" :class="['flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg font-semibold transition', filterOwner === 'all' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500']">Todos</button>
+                  <button @click="filterOwner = 'meu'" type="button" :class="['flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg font-semibold transition', filterOwner === 'meu' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500']">Meu</button>
+                  <button @click="filterOwner = 'pais'" type="button" :class="['flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg font-semibold transition', filterOwner === 'pais' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-500']">Pais</button>
+                </div>
+
+                <!-- Botão Filtros Avançados -->
+                <button @click="showAdvancedFilters = !showAdvancedFilters" type="button"
+                  :class="['h-10 px-3 rounded-xl font-semibold border transition flex items-center gap-1.5',
+                    showAdvancedFilters || activeSecondaryFiltersCount > 0
+                      ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-400 text-indigo-600 dark:text-indigo-400'
+                      : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300']">
+                  <span>Filtros</span>
+                  <span v-if="activeSecondaryFiltersCount > 0" class="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] leading-none">{{ activeSecondaryFiltersCount }}</span>
                 </button>
-                <button @click="exportCSV" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition">
+
+                <button @click="exportCSV" type="button" class="h-10 px-3 rounded-xl font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition">
                   ⬇ CSV
                 </button>
-                <button @click="openModal('transaction')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition">+ Lançamento</button>
               </div>
             </div>
 
-            <!-- GRADE DE FILTROS (8 COLUNAS) -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-              <select v-model="filterViewMode" :class="['border rounded-lg p-2 font-semibold transition', filterViewMode === 'invoice' ? 'bg-indigo-50 dark:bg-indigo-950/80 border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700']">
-                <option value="month">📅 Mês Calendário</option>
-                <option value="invoice">📄 Ciclo da Fatura</option>
-              </select>
+            <!-- Linha 2: Chips Rápidos de Cartão + Escopo no Modo Ciclo -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 max-w-full">
+                <button @click="filterCard = 'all'" type="button"
+                  :class="['px-3 py-1.5 rounded-full font-semibold border transition whitespace-nowrap',
+                    filterCard === 'all' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400']">
+                  Todos os cartões
+                </button>
+                <button v-for="c in creditCards" :key="c.id" @click="filterCard = (filterCard === c.id ? 'all' : c.id)" type="button"
+                  :class="['px-2.5 py-1.5 rounded-full font-semibold border transition whitespace-nowrap flex items-center gap-1.5',
+                    filterCard === c.id ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400']">
+                  <img v-if="getBankLogo(c.bank || c.name) && !failedLogos[getBankLogo(c.bank || c.name)]" :src="getBankLogo(c.bank || c.name)" @error="onLogoError(getBankLogo(c.bank || c.name))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
+                  <span v-else class="w-2 h-2 rounded-full" :style="{ backgroundColor: c.color || '#8b5cf6' }"></span>
+                  <span>{{ c.name }}</span>
+                </button>
+              </div>
 
-              <select v-model="filterCard" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2">
-                <option value="all">Cartão (Todos)</option>
-                <option v-for="c in creditCards" :key="c.id" :value="c.id">{{ c.name }}</option>
-              </select>
+              <!-- Escopo explícito quando no modo Ciclo da Fatura -->
+              <div v-if="periodViewMode === 'invoice'" class="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700 text-[11px]">
+                <button @click="filterInvoiceScope = 'all'" type="button" :class="['px-2.5 py-1 rounded-md font-semibold transition', filterInvoiceScope === 'all' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500']">Contas + Faturas</button>
+                <button @click="filterInvoiceScope = 'cards_only'" type="button" :class="['px-2.5 py-1 rounded-md font-semibold transition', filterInvoiceScope === 'cards_only' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500']">Somente Faturas</button>
+              </div>
+            </div>
 
-              <select v-model="filterType" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2"><option value="all">Tipos</option><option value="income">Entradas (+)</option><option value="expense">Despesas (-)</option><option value="transfer">Transferências</option></select>
-              <select v-model="filterCategory" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2"><option value="all">Categorias</option><option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option></select>
-              <select v-model="filterSubCategory" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2"><option value="all">Subgrupos</option><option v-for="sub in availableSubCategories" :key="sub" :value="sub">{{ sub }}</option></select>
-              <select v-model="filterOwner" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2"><option value="all">Responsável</option><option value="meu">Meu</option><option value="pais">Pais</option></select>
-              <select v-model="filterStatus" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2"><option value="all">Status</option><option value="paid">Pagos / Receb.</option><option value="pending">Pendentes</option></select>
-              <select v-model="filterInstallment" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2"><option value="all">Forma Pgto</option><option value="installment_only">Parceladas</option><option value="single_only">À Vista</option></select>
+            <!-- Painel Colapsável de Filtros Secundários -->
+            <div v-if="showAdvancedFilters" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+              <select v-model="filterType" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"><option value="all">Tipo: Todos</option><option value="income">Entradas (+)</option><option value="expense">Despesas (-)</option><option value="transfer">Transferências</option></select>
+              <select v-model="filterCategory" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"><option value="all">Categoria: Todas</option><option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option></select>
+              <select v-model="filterSubCategory" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"><option value="all">Subgrupo: Todos</option><option v-for="sub in availableSubCategories" :key="sub" :value="sub">{{ sub }}</option></select>
+              <select v-model="filterStatus" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"><option value="all">Status: Todos</option><option value="paid">Pagos / Receb.</option><option value="pending">Pendentes</option></select>
+              <select v-model="filterInstallment" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5"><option value="all">Forma Pgto: Todas</option><option value="installment_only">Parceladas</option><option value="single_only">À Vista</option></select>
+            </div>
+
+            <!-- Chips de Filtros Ativos -->
+            <div v-if="activeFilterChips.length > 0 || hasActiveFilters" class="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <button v-for="chip in activeFilterChips" :key="chip.key" @click="chip.clear()" type="button"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-semibold hover:bg-indigo-500/20 transition">
+                <span>{{ chip.label }}</span>
+                <span class="opacity-75">✕</span>
+              </button>
+              <button v-if="hasActiveFilters" @click="clearFilters" type="button" class="px-2.5 py-1 rounded-full text-slate-500 hover:text-rose-500 font-semibold transition">
+                Limpar tudo
+              </button>
             </div>
 
             <!-- TOTALIZADOR SEMPRE VISÍVEL -->
-            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 text-xs bg-slate-50/60 dark:bg-slate-800/30 p-3 rounded-xl">
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2.5 text-xs bg-slate-50/70 dark:bg-slate-800/40 p-3 rounded-xl">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2 py-1 rounded bg-indigo-500/10 text-indigo-500 font-bold">
+                <span class="px-2 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold num-tabular">
                   {{ filteredTransactions.length }} {{ filteredTransactions.length === 1 ? 'item' : 'itens' }}
                 </span>
-                <span v-if="filterViewMode === 'invoice' && selectedCardCycleInfo" class="text-slate-500 dark:text-slate-400">
+                <span v-if="periodViewMode === 'invoice' && selectedCardCycleInfo" class="text-slate-500 dark:text-slate-400 num-tabular">
                   Ciclo: <strong class="text-slate-700 dark:text-slate-200">{{ formatDate(selectedCardCycleInfo.start) }}</strong> a <strong class="text-slate-700 dark:text-slate-200">{{ formatDate(selectedCardCycleInfo.end) }}</strong> (Venc: {{ formatDate(selectedCardCycleInfo.due) }})
                 </span>
-                <span v-else-if="filterViewMode === 'invoice'" class="text-slate-500 dark:text-slate-400">
-                  Modo Conferência de Fatura ({{ currentMonthFormatted }})
+                <span v-else-if="periodViewMode === 'invoice'" class="text-slate-500 dark:text-slate-400">
+                  {{ filterInvoiceScope === 'cards_only' ? 'Somente Faturas de Cartão' : 'Contas do Mês + Ciclo das Faturas' }} ({{ currentMonthFormatted }})
                 </span>
               </div>
-              <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+              <div class="flex flex-wrap items-center gap-3 sm:gap-4 num-tabular">
                 <div v-if="filteredTotals.income > 0"><span class="text-slate-400">Entradas:</span> <strong class="text-emerald-500 ml-1">+{{ formatCurrency(filteredTotals.income) }}</strong></div>
                 <div><span class="text-slate-400">Meu:</span> <strong class="text-indigo-500 ml-1">{{ formatCurrency(filteredTotals.meu) }}</strong></div>
                 <div><span class="text-slate-400">Pais:</span> <strong class="text-purple-500 ml-1">{{ formatCurrency(filteredTotals.pais) }}</strong></div>
@@ -362,7 +683,56 @@
             </div>
           </div>
 
-          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+          <!-- LISTA MOBILE (CARDS EMPILHADOS SEM SCROLL HORIZONTAL) -->
+          <div class="md:hidden space-y-2.5">
+            <div v-for="item in filteredTransactions" :key="'mob_' + item.id"
+              class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <p class="font-bold text-sm text-slate-900 dark:text-slate-100 leading-snug break-words">{{ item.description }}</p>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-slate-500">
+                    <span class="num-tabular">{{ formatShortDate(item.date) }}</span>
+                    <span>•</span>
+                    <span v-if="item.type === 'transfer'" class="truncate">{{ getAccountName(item.accountId) }} → {{ getAccountName(item.destinationAccountId) }}</span>
+                    <span v-else-if="item.cardId" class="inline-flex items-center gap-1 truncate">
+                      <img v-if="getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId)) && !failedLogos[getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId))]" :src="getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId))" @error="onLogoError(getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId)))" class="w-3.5 h-3.5 rounded-sm bg-white object-cover" alt="">
+                      <span>{{ getCardName(item.cardId) }}</span>
+                    </span>
+                    <span v-else class="truncate">{{ getAccountName(item.accountId) }}</span>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="text-sm font-bold num-tabular whitespace-nowrap" :class="item.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : item.type === 'expense' ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600'">
+                    {{ item.type === 'income' ? '+' : item.type === 'expense' ? '-' : '' }}{{ formatCurrency(item.amount) }}
+                  </p>
+                  <span :class="['inline-block mt-1 px-2 py-0.5 rounded-full font-semibold text-[10px]', item.status === 'paid' || item.status === 'received' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600']">{{ translateStatus(item.status) }}</span>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+                  {{ item.type === 'transfer' ? 'Transferência' : getCategoryName(item.categoryId) }}<span v-if="item.subCategory"> • {{ item.subCategory }}</span>
+                </span>
+                <span v-if="item.owner === 'pais'" class="text-[10px] px-1.5 py-0.5 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold border border-purple-500/20">👤 Pais</span>
+                <span v-if="item.installmentTotal" class="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500 font-bold">{{ item.installmentCurrent }}/{{ item.installmentTotal }}</span>
+                <span v-if="item.isRecurring" class="text-[10px] px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold">↻ Fixo</span>
+                <span v-if="item.reconciled" class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 font-semibold">✓ Conf.</span>
+              </div>
+
+              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3 text-xs">
+                <button v-if="item.status !== 'paid' && item.status !== 'received'" @click="markAsPaid(item)" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">✓ Liquidar</button>
+                <button @click="editTransaction(item)" type="button" class="px-2.5 py-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold">Editar</button>
+                <button @click="deleteTransaction(item.id)" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-500/10 text-rose-500 font-semibold">Excluir</button>
+              </div>
+            </div>
+
+            <div v-if="filteredTransactions.length === 0" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 py-10 text-center text-sm text-slate-400">
+              Nenhum lançamento encontrado para os filtros selecionados.
+            </div>
+          </div>
+
+          <!-- TABELA DESKTOP -->
+          <div class="hidden md:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm">
                 <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800 select-none">
@@ -384,12 +754,12 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                   <tr v-for="item in filteredTransactions" :key="item.id" class="hover:bg-slate-50/75 dark:hover:bg-slate-800/40 transition">
-                    <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">{{ formatDate(item.date) }}</td>
+                    <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap num-tabular">{{ formatDate(item.date) }}</td>
                     <td class="py-3 px-4 font-medium text-slate-900 dark:text-slate-100">
                       <div class="flex items-center gap-2 flex-wrap">
                         <span>{{ item.description }}</span>
                         <span v-if="item.installmentTotal" class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-500 font-semibold">{{ item.installmentCurrent }}/{{ item.installmentTotal }}</span>
-                        <span v-if="item.isRecurring" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-400 font-semibold" title="Recorrente">↻ Fixo</span>
+                        <span v-if="item.isRecurring" class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold" title="Recorrente">↻ Fixo</span>
                         <span v-if="item.reconciled" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 font-semibold" title="Conferido no extrato">✓ Conf.</span>
                       </div>
                     </td>
@@ -411,7 +781,7 @@
                           <span>{{ getAccountName(item.destinationAccountId) }}</span>
                         </div>
                         <div v-else-if="item.cardId" class="flex items-center gap-1.5">
-                          <img v-if="getBankLogo(getCardBank(item.cardId)) && !failedLogos[getBankLogo(getCardBank(item.cardId))]" :src="getBankLogo(getCardBank(item.cardId))" @error="onLogoError(getBankLogo(getCardBank(item.cardId)))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
+                          <img v-if="getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId)) && !failedLogos[getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId))]" :src="getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId))" @error="onLogoError(getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId)))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
                           <span v-else>💳</span>
                           <span>{{ getCardName(item.cardId) }}</span>
                         </div>
@@ -425,7 +795,7 @@
                     <td class="py-3 px-4 text-xs whitespace-nowrap">
                       <span :class="['px-2 py-0.5 rounded-full font-medium text-[11px]', item.status === 'paid' || item.status === 'received' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600']">{{ translateStatus(item.status) }}</span>
                     </td>
-                    <td class="py-3 px-4 text-right font-bold whitespace-nowrap" :class="item.type === 'income' ? 'text-emerald-600' : item.type === 'expense' ? 'text-rose-600' : 'text-blue-600'">
+                    <td class="py-3 px-4 text-right font-bold whitespace-nowrap num-tabular" :class="item.type === 'income' ? 'text-emerald-600' : item.type === 'expense' ? 'text-rose-600' : 'text-blue-600'">
                       {{ item.type === 'income' ? '+' : item.type === 'expense' ? '-' : '' }} {{ formatCurrency(item.amount) }}
                     </td>
                     <td class="py-3 px-4 text-center">
@@ -533,21 +903,22 @@
               <button @click="openModal('card')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">+ Novo Cartão</button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div v-for="card in creditCards" :key="card.id" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between group relative">
+              <div v-for="card in cardsSummaryByMonth" :key="card.id" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between group relative">
                 <div>
                   <div class="flex justify-between items-start gap-2">
                     <div class="flex items-center gap-3 min-w-0">
                       <div class="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700 bg-white shrink-0">
-                        <img v-if="getBankLogo(card.bank) && !failedLogos[getBankLogo(card.bank)]" :src="getBankLogo(card.bank)" @error="onLogoError(getBankLogo(card.bank))" class="w-full h-full object-cover p-1" alt="">
+                        <img v-if="getBankLogo(card.bank || card.name) && !failedLogos[getBankLogo(card.bank || card.name)]" :src="getBankLogo(card.bank || card.name)" @error="onLogoError(getBankLogo(card.bank || card.name))" class="w-full h-full object-cover p-1" alt="">
                         <span v-else class="w-full h-full flex items-center justify-center text-white text-xs font-bold" :style="{ backgroundColor: card.color || '#8b5cf6' }">{{ card.name.charAt(0).toUpperCase() }}</span>
                       </div>
                       <div class="min-w-0">
                         <h4 class="font-bold text-base text-slate-900 dark:text-white truncate">{{ card.name }}</h4>
-                        <p class="text-xs text-slate-400 truncate">{{ card.bank }} • Venc. {{ formatDate(getCardCycleDates(card.id).due) }}</p>
+                        <p class="text-xs text-slate-400 truncate">{{ card.bank }} • Venc. {{ formatDate(card.dueDate) }}</p>
                       </div>
                     </div>
-                    <div class="flex flex-col items-end gap-2 shrink-0">
-                      <span class="text-xs px-2 py-0.5 rounded font-medium bg-slate-100 dark:bg-slate-800">Fecha dia {{ card.closingDay }}</span>
+                    <div class="flex flex-col items-end gap-1.5 shrink-0">
+                      <span :class="['text-[10px] px-2 py-0.5 rounded-md font-bold border', card.statusBadgeClass]">{{ card.statusLabel }}</span>
+                      <span class="text-[11px] text-slate-400">Fecha dia {{ card.closingDay }}</span>
                       <div class="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         <button @click="editCard(card)" class="text-[10px] uppercase font-bold text-blue-500 hover:underline">Editar</button>
                         <button @click="deleteCard(card.id)" class="text-[10px] uppercase font-bold text-rose-500 hover:underline">Excluir</button>
@@ -555,16 +926,16 @@
                     </div>
                   </div>
 
-                  <div class="mt-4">
+                  <div class="mt-4 num-tabular">
                     <div class="flex justify-between text-xs text-slate-500 mb-1">
-                      <span>Fatura do Ciclo</span>
-                      <span class="font-bold text-slate-900 dark:text-white">{{ formatCurrency(getCardSpent(card.id)) }}</span>
+                      <span>Fatura do Ciclo ({{ card.totalCount }} {{ card.totalCount === 1 ? 'item' : 'itens' }})</span>
+                      <span class="font-bold text-slate-900 dark:text-white">{{ formatCurrency(card.totalAll) }}</span>
                     </div>
                     <div class="flex justify-between text-xs text-indigo-600 dark:text-indigo-400 mt-2 p-1.5 bg-indigo-50 dark:bg-indigo-900/20 rounded border border-indigo-100 dark:border-indigo-800/30">
-                      <span>Meus Gastos (👤)</span><span class="font-bold">{{ formatCurrency(getCardSpentByOwner(card.id, 'meu')) }}</span>
+                      <span>Meus Gastos (👤)</span><span class="font-bold">{{ formatCurrency(card.meu) }}</span>
                     </div>
                     <div class="flex justify-between text-xs text-purple-600 dark:text-purple-400 mt-1 p-1.5 bg-purple-50 dark:bg-purple-900/20 rounded border border-purple-100 dark:border-purple-800/30">
-                      <span>Gastos dos Pais (👥)</span><span class="font-bold">{{ formatCurrency(getCardSpentByOwner(card.id, 'pais')) }}</span>
+                      <span>Gastos dos Pais (👥)</span><span class="font-bold">{{ formatCurrency(card.pais) }}</span>
                     </div>
                   </div>
                 </div>
@@ -632,56 +1003,96 @@
 
         <!-- ================= TAB: RELATÓRIOS ================= -->
         <section v-if="currentTab === 'reports'" class="space-y-6">
-          <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
 
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
               <div>
                 <h2 class="text-lg font-bold text-slate-900 dark:text-white">Extrato Detalhado da Fatura</h2>
                 <p class="text-sm text-slate-500">Mês de Referência: <span class="font-bold text-indigo-500">{{ currentMonthFormatted }}</span></p>
               </div>
               <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto no-print">
-                <select v-model="selectedReportCard" class="w-full sm:w-72 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm">
+                <select v-model="selectedReportCard" class="w-full sm:w-72 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-sm">
                   <option value="">Selecione um Cartão...</option>
                   <option value="all">💳 Todas as Faturas (Consolidado)</option>
                   <option v-for="c in creditCards" :key="c.id" :value="c.id">{{ c.name }} ({{ c.bank }})</option>
                 </select>
-                <button v-if="selectedReportCard" @click="printReport" class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 font-semibold text-sm" title="Imprimir Relatório">
-                  🖨️ <span class="sm:hidden lg:inline">Imprimir</span>
-                </button>
-                <button v-if="selectedReportCard" @click="exportPDF" :disabled="isExportingPdf" class="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-lg transition shadow-md flex items-center justify-center gap-2 font-bold text-sm" title="Exportar para PDF">
-                  📄 {{ isExportingPdf ? 'Gerando...' : 'PDF' }}
-                </button>
+                <div class="flex gap-2">
+                  <button v-if="selectedReportCard" @click="printReport" type="button" class="flex-1 sm:flex-none px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl transition border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 font-semibold text-sm" title="Imprimir Relatório">
+                    🖨️ <span>Imprimir</span>
+                  </button>
+                  <button v-if="selectedReportCard" @click="exportPDF" :disabled="isExportingPdf" type="button" class="flex-1 sm:flex-none px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-xl transition shadow-md flex items-center justify-center gap-2 font-bold text-sm" title="Exportar para PDF">
+                    📄 {{ isExportingPdf ? 'Gerando...' : 'PDF' }}
+                  </button>
+                </div>
               </div>
             </div>
 
+            <!-- Chips rápidos de seleção de fatura -->
+            <div v-if="creditCards.length > 0" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-3 mb-4 border-b border-slate-100 dark:border-slate-800 text-xs no-print">
+              <button @click="selectedReportCard = 'all'" type="button"
+                :class="['px-3 py-1.5 rounded-full font-semibold border transition whitespace-nowrap',
+                  selectedReportCard === 'all' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400']">
+                💳 Todas
+              </button>
+              <button v-for="c in creditCards" :key="'rep_' + c.id" @click="selectedReportCard = c.id" type="button"
+                :class="['px-2.5 py-1.5 rounded-full font-semibold border transition whitespace-nowrap flex items-center gap-1.5',
+                  selectedReportCard === c.id ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400']">
+                <img v-if="getBankLogo(c.bank || c.name) && !failedLogos[getBankLogo(c.bank || c.name)]" :src="getBankLogo(c.bank || c.name)" @error="onLogoError(getBankLogo(c.bank || c.name))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
+                <span v-else class="w-2 h-2 rounded-full" :style="{ backgroundColor: c.color || '#8b5cf6' }"></span>
+                <span>{{ c.name }}</span>
+              </button>
+            </div>
+
             <!-- BARRA DE CONCILIAÇÃO E BAIXA EM LOTE -->
-            <div v-if="selectedReportCard" class="mb-6 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 no-print">
-              <div class="flex flex-wrap items-center gap-3 text-xs w-full lg:w-auto">
-                <div class="flex items-center gap-2">
-                  <label class="font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">Fatura no Banco (R$):</label>
-                  <input v-model="bankInvoiceAmount" type="number" step="0.01" placeholder="Ex: 1250.00" class="w-32 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg px-2.5 py-1.5 text-sm font-semibold">
+            <div v-if="selectedReportCard" class="mb-6 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-3 no-print">
+              <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-3 text-xs w-full lg:w-auto">
+                  <div class="flex items-center gap-2">
+                    <label class="font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">Fatura no Banco (R$):</label>
+                    <input v-model="bankInvoiceAmount" type="number" step="0.01" placeholder="Ex: 1250.00" class="w-32 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl px-2.5 py-1.5 text-sm font-semibold num-tabular">
+                  </div>
+                  <div v-if="invoiceDifference !== null"
+                    :class="['px-3 py-1.5 rounded-xl font-bold border num-tabular',
+                      Math.abs(invoiceDifference) < 0.005
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                        : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30']">
+                    <span v-if="Math.abs(invoiceDifference) < 0.005">✓ Bateu exato (R$ 0,00)</span>
+                    <span v-else>Diferença Total (Fluxo - Banco): {{ invoiceDifference > 0 ? '+' : '' }}{{ formatCurrency(invoiceDifference) }}</span>
+                    <span v-if="invoiceFilter !== 'all'" class="ml-1 text-[10px] opacity-80">(sobre total da fatura)</span>
+                  </div>
                 </div>
-                <div v-if="invoiceDifference !== null"
-                  :class="['px-3 py-1.5 rounded-lg font-bold border',
-                    Math.abs(invoiceDifference) < 0.005
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                      : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30']">
-                  <span v-if="Math.abs(invoiceDifference) < 0.005">✓ Bateu exato (R$ 0,00)</span>
-                  <span v-else>Diferença (Fluxo - Banco): {{ invoiceDifference > 0 ? '+' : '' }}{{ formatCurrency(invoiceDifference) }}</span>
-                </div>
-                <div class="text-slate-500 dark:text-slate-400">
-                  Conferidos: <strong class="text-emerald-600 dark:text-emerald-400">{{ reconciledStats.count }}/{{ filteredInvoiceTransactions.length }}</strong> ({{ formatCurrency(reconciledStats.amount) }})
+
+                <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+                  <button v-if="unreconciledVisibleCount > 0" @click="markAllVisibleReconciled" type="button"
+                    class="px-3 py-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition whitespace-nowrap">
+                    ✓ Conferir exibidos ({{ unreconciledVisibleCount }})
+                  </button>
+                  <button v-if="pendingInvoiceStats.count > 0" @click="openPayInvoiceModal" type="button"
+                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition whitespace-nowrap num-tabular">
+                    ✓ Pagar Fatura ({{ pendingInvoiceStats.count }} pend. • {{ formatCurrency(pendingInvoiceStats.amount) }})
+                  </button>
+                  <span v-else-if="filteredInvoiceTransactions.length > 0" class="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 text-xs font-bold">
+                    ✓ Fatura 100% Liquidada
+                  </span>
                 </div>
               </div>
 
-              <div class="flex items-center gap-2 w-full lg:w-auto justify-end">
-                <button v-if="pendingInvoiceStats.count > 0" @click="openPayInvoiceModal"
-                  class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition whitespace-nowrap">
-                  ✓ Pagar Fatura ({{ pendingInvoiceStats.count }} pend. • {{ formatCurrency(pendingInvoiceStats.amount) }})
-                </button>
-                <span v-else-if="filteredInvoiceTransactions.length > 0" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 text-xs font-bold">
-                  ✓ Fatura 100% Liquidada
-                </span>
+              <!-- Progresso da Conferência + Filtro Rápido -->
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/70 text-xs">
+                <div class="flex items-center gap-3 flex-1 min-w-0">
+                  <div class="text-slate-500 dark:text-slate-400 whitespace-nowrap num-tabular">
+                    Conferidos: <strong class="text-emerald-600 dark:text-emerald-400">{{ reconciledStats.count }}/{{ reconciledStats.totalCount }}</strong>
+                    <span class="hidden sm:inline"> ({{ formatCurrency(reconciledStats.amount) }} • {{ reconciledStats.pct }}%)</span>
+                  </div>
+                  <div class="flex-1 max-w-[180px] h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                    <div class="h-full bg-emerald-500 transition-all duration-300" :style="{ width: reconciledStats.pct + '%' }"></div>
+                  </div>
+                </div>
+                <div class="flex rounded-lg bg-white dark:bg-slate-900 p-0.5 border border-slate-200 dark:border-slate-700 text-[11px] self-start sm:self-auto">
+                  <button @click="invoiceReconcileFilter = 'all'" type="button" :class="['px-2.5 py-1 rounded-md font-semibold transition', invoiceReconcileFilter === 'all' ? 'bg-indigo-600 text-white' : 'text-slate-500']">Todos</button>
+                  <button @click="invoiceReconcileFilter = 'unreconciled'" type="button" :class="['px-2.5 py-1 rounded-md font-semibold transition', invoiceReconcileFilter === 'unreconciled' ? 'bg-amber-500 text-slate-950' : 'text-slate-500']">Não conferidos</button>
+                  <button @click="invoiceReconcileFilter = 'pending'" type="button" :class="['px-2.5 py-1 rounded-md font-semibold transition', invoiceReconcileFilter === 'pending' ? 'bg-rose-600 text-white' : 'text-slate-500']">Pendentes</button>
+                </div>
               </div>
             </div>
 
@@ -703,24 +1114,24 @@
               </div>
 
               <!-- Divisão de Custos da Fatura -->
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
                 <div @click="invoiceFilter = 'meu'" :class="['p-4 rounded-xl border transition cursor-pointer', invoiceFilter === 'meu' ? 'bg-indigo-50 dark:bg-indigo-900/40 border-indigo-500 ring-2 ring-indigo-500/50' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-indigo-400']">
                   <p class="text-xs text-slate-500 font-bold uppercase mb-1">Meu (Próprio)</p>
-                  <p class="text-2xl font-bold text-indigo-600">{{ formatCurrency(invoiceTotalMeu) }}</p>
+                  <p class="text-2xl font-bold text-indigo-600 num-tabular">{{ formatCurrency(invoiceTotalMeu) }}</p>
                 </div>
                 <div @click="invoiceFilter = 'pais'" :class="['p-4 rounded-xl border transition cursor-pointer', invoiceFilter === 'pais' ? 'bg-purple-50 dark:bg-purple-900/40 border-purple-500 ring-2 ring-purple-500/50' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-purple-400']">
                   <p class="text-xs text-slate-500 font-bold uppercase mb-1">Meus Pais</p>
-                  <p class="text-2xl font-bold text-purple-600">{{ formatCurrency(invoiceTotalPais) }}</p>
+                  <p class="text-2xl font-bold text-purple-600 num-tabular">{{ formatCurrency(invoiceTotalPais) }}</p>
                 </div>
                 <div @click="invoiceFilter = 'all'" :class="['p-4 rounded-xl border transition cursor-pointer', invoiceFilter === 'all' ? 'bg-rose-50 dark:bg-rose-900/40 border-rose-500 ring-2 ring-rose-500/50' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-rose-400']">
                   <p class="text-xs text-slate-500 font-bold uppercase mb-1">Total da Fatura</p>
-                  <p class="text-2xl font-bold text-rose-600">{{ formatCurrency(invoiceTotal) }}</p>
+                  <p class="text-2xl font-bold text-rose-600 num-tabular">{{ formatCurrency(invoiceTotal) }}</p>
                 </div>
               </div>
 
               <!-- Ajuste de Datas Específicas -->
               <div v-if="selectedReportCard !== 'all'" class="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 p-4 rounded-xl mb-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div class="flex gap-6 text-sm">
+                <div class="flex gap-6 text-sm num-tabular">
                   <div>
                     <span class="text-slate-500 block text-xs uppercase font-bold">Fechamento</span>
                     <span class="font-bold text-slate-900 dark:text-white">{{ formatDate(currentInvoiceDetails.closingDate) }}</span>
@@ -730,13 +1141,51 @@
                     <span class="font-bold text-slate-900 dark:text-white">{{ formatDate(currentInvoiceDetails.dueDate) }}</span>
                   </div>
                 </div>
-                <button v-if="!isExportingPdf" @click="openInvoiceDateModal" class="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm transition no-print">
+                <button v-if="!isExportingPdf" @click="openInvoiceDateModal" type="button" class="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm transition no-print">
                   Ajustar Exceção de Datas
                 </button>
               </div>
 
-              <!-- Tabela de Lançamentos da Fatura -->
-              <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+              <!-- Lista Mobile para Conciliação Rápida (oculta na impressão e PDF) -->
+              <div v-if="!isExportingPdf" class="md:hidden space-y-2.5 no-print">
+                <div v-for="item in filteredInvoiceTransactions" :key="'repmob_' + item.id"
+                  :class="['p-3.5 rounded-xl border transition space-y-2', item.reconciled ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800']">
+                  <div class="flex items-start gap-3">
+                    <input type="checkbox" :checked="!!item.reconciled" @change="toggleReconciled(item)" class="mt-0.5 w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0">
+                    <div class="flex-1 min-w-0">
+                      <p class="font-bold text-sm text-slate-900 dark:text-slate-100 leading-snug">
+                        {{ item.description }}
+                        <span v-if="item.installmentTotal" class="text-xs text-indigo-500 ml-1">({{ item.installmentCurrent }}/{{ item.installmentTotal }})</span>
+                      </p>
+                      <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-slate-500">
+                        <span class="num-tabular">{{ formatShortDate(item.date) }}</span>
+                        <span v-if="selectedReportCard === 'all'">• {{ getCardName(item.cardId) }}</span>
+                        <span v-if="item.owner === 'pais'" class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 font-bold border border-purple-500/20">👤 Pais</span>
+                        <span v-else class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 font-bold border border-indigo-500/20">Meu</span>
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <p class="text-sm font-bold text-rose-600 num-tabular">{{ formatCurrency(item.amount) }}</p>
+                      <span :class="['inline-block mt-1 px-2 py-0.5 rounded-full font-medium text-[10px]', item.status === 'paid' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600']">{{ translateStatus(item.status) }}</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-end gap-2 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60 text-xs">
+                    <button v-if="item.status !== 'paid'" @click="markAsPaid(item)" type="button" class="px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 font-bold">✓ Liquidar</button>
+                    <button @click="editTransaction(item)" type="button" class="px-2 py-1 rounded-lg bg-blue-500/10 text-blue-600 font-semibold">Editar</button>
+                    <button @click="deleteTransaction(item.id)" type="button" class="px-2 py-1 rounded-lg bg-rose-500/10 text-rose-500 font-semibold">Excluir</button>
+                  </div>
+                </div>
+                <div v-if="filteredInvoiceTransactions.length === 0" class="py-6 text-center text-sm text-slate-500">
+                  Nenhum lançamento nesta fatura com este filtro.
+                </div>
+                <div v-else class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 flex justify-between items-center text-xs font-bold num-tabular">
+                  <span class="uppercase text-slate-500">Total Exibido ({{ filteredInvoiceTransactions.length }} itens)</span>
+                  <span class="text-rose-600 text-sm">{{ formatCurrency(displayedInvoiceTotal) }}</span>
+                </div>
+              </div>
+
+              <!-- Tabela de Lançamentos da Fatura (Desktop + PDF + Impressão) -->
+              <div :class="['overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl', isExportingPdf ? 'block' : 'hidden md:block print:block']">
                 <table class="w-full text-left text-sm">
                   <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                     <tr>
@@ -755,10 +1204,10 @@
                       <td v-if="!isExportingPdf" class="py-3 px-3 text-center no-print">
                         <input type="checkbox" :checked="!!item.reconciled" @change="toggleReconciled(item)" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer">
                       </td>
-                      <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">{{ formatDate(item.date) }}</td>
+                      <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap num-tabular">{{ formatDate(item.date) }}</td>
                       <td v-if="selectedReportCard === 'all'" class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         <div class="flex items-center gap-1.5">
-                          <img v-if="getBankLogo(getCardBank(item.cardId)) && !failedLogos[getBankLogo(getCardBank(item.cardId))]" :src="getBankLogo(getCardBank(item.cardId))" @error="onLogoError(getBankLogo(getCardBank(item.cardId)))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
+                          <img v-if="getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId)) && !failedLogos[getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId))]" :src="getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId))" @error="onLogoError(getBankLogo(getCardBank(item.cardId) || getCardName(item.cardId)))" class="w-4 h-4 rounded-sm object-cover bg-white" alt="">
                           <span v-else>💳</span>
                           <span>{{ getCardName(item.cardId) }}</span>
                         </div>
@@ -776,7 +1225,7 @@
                       <td class="py-3 px-4 text-xs whitespace-nowrap">
                         <span :class="['px-2 py-0.5 rounded-full font-medium text-[11px]', item.status === 'paid' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600']">{{ translateStatus(item.status) }}</span>
                       </td>
-                      <td class="py-3 px-4 text-right font-bold text-rose-600 whitespace-nowrap">{{ formatCurrency(item.amount) }}</td>
+                      <td class="py-3 px-4 text-right font-bold text-rose-600 whitespace-nowrap num-tabular">{{ formatCurrency(item.amount) }}</td>
                       <td v-if="!isExportingPdf" class="py-3 px-4 text-center no-print">
                         <div class="flex items-center justify-end gap-2">
                           <button v-if="item.status !== 'paid'" @click="markAsPaid(item)" class="text-emerald-500 hover:text-emerald-700 text-xs font-semibold transition" title="Liquidar">✓</button>
@@ -792,7 +1241,7 @@
                   <tfoot v-if="filteredInvoiceTransactions.length > 0" class="bg-slate-50 dark:bg-slate-800/60 font-bold border-t border-slate-200 dark:border-slate-700">
                     <tr>
                       <td :colspan="(selectedReportCard === 'all' ? 5 : 4) + (isExportingPdf ? 0 : 1)" class="py-3 px-4 text-xs uppercase text-slate-500 text-right">Total Exibido ({{ filteredInvoiceTransactions.length }} itens)</td>
-                      <td class="py-3 px-4 text-right text-rose-600 whitespace-nowrap">{{ formatCurrency(displayedInvoiceTotal) }}</td>
+                      <td class="py-3 px-4 text-right text-rose-600 whitespace-nowrap num-tabular">{{ formatCurrency(displayedInvoiceTotal) }}</td>
                       <td v-if="!isExportingPdf" class="no-print"></td>
                     </tr>
                   </tfoot>
@@ -861,6 +1310,12 @@
               <div><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Método de Saída</label><select v-model="txPaymentMethod" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"><option value="account">Conta Bancária</option><option value="card">Cartão de Crédito</option></select></div>
               <div v-if="txPaymentMethod === 'account'"><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Conta Selecionada</label><select v-model="txForm.accountId" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"><option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option></select></div>
               <div v-if="txPaymentMethod === 'card'"><label class="block font-semibold mb-1 text-slate-700 dark:text-slate-300">Cartão Selecionado</label><select v-model="txForm.cardId" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm"><option v-for="c in creditCards" :key="c.id" :value="c.id">{{ c.name }}</option></select></div>
+            </div>
+
+            <!-- Prévia dinâmica do ciclo da fatura de destino -->
+            <div v-if="txInvoicePreview" class="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-300 text-[11px] font-semibold flex items-center justify-between gap-2">
+              <span>📄 Cairá na fatura de <strong>{{ txInvoicePreview.monthLabel }}</strong></span>
+              <span class="text-[10px] opacity-80 whitespace-nowrap num-tabular">Fecha {{ formatShortDate(txInvoicePreview.closingDate) }} • Venc. {{ formatShortDate(txInvoicePreview.dueDate) }}</span>
             </div>
 
             <div v-if="txForm.type === 'expense' && txPaymentMethod === 'card' && !editingTransactionId" class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl space-y-2.5 border border-slate-200 dark:border-slate-700 mt-3">
@@ -1022,15 +1477,29 @@
         const isDark = ref(getPref('fluxo_theme', 'dark') === 'dark');
         const currentTab = ref('dashboard');
         const currentDate = ref(new Date());
+        const showMonthPicker = ref(false);
+        const monthPickerYear = ref(new Date().getFullYear());
+        const showMobileMenu = ref(false);
         const activeModal = ref(null);
         const previousModal = ref(null);
         const descriptionInputRef = ref(null);
 
-        const dashboardViewMode = ref(getPref('fluxo_dash_view', 'month'));
+        // Modo de visualização unificado entre Dashboard e Lançamentos ('month' | 'invoice')
+        const periodViewMode = ref(getPref('fluxo_dash_view', getPref('fluxo_tx_view', 'month')));
+        const dashboardViewMode = computed({
+          get: () => periodViewMode.value,
+          set: (val) => { periodViewMode.value = val; }
+        });
+        const filterViewMode = computed({
+          get: () => periodViewMode.value,
+          set: (val) => { periodViewMode.value = val; }
+        });
         const dashboardOwner = ref(getPref('fluxo_dash_owner', 'all'));
+        const flowChartMode = ref(getPref('fluxo_chart_mode', 'flow'));
 
         const searchQuery = ref('');
-        const filterViewMode = ref(getPref('fluxo_tx_view', 'month'));
+        const filterInvoiceScope = ref(getPref('fluxo_tx_scope', 'all')); // 'all' (Contas + Faturas) | 'cards_only' (Somente Faturas)
+        const showAdvancedFilters = ref(false);
         const filterType = ref('all');
         const filterCategory = ref('all');
         const filterSubCategory = ref('all');
@@ -1066,6 +1535,7 @@
         const editingCardId = ref(null);
 
         const invoiceFilter = ref('all');
+        const invoiceReconcileFilter = ref('all'); // 'all' | 'unreconciled' | 'pending'
         const selectedReportCard = ref(getPref('fluxo_report_card', ''));
         const invoiceDateForm = ref({ closingDate: '', dueDate: '' });
         const bankInvoiceAmount = ref('');
@@ -1087,6 +1557,16 @@
         const transactions = ref([]);
         const installments = ref([]);
         const invoiceExceptions = ref({});
+
+        // Mapeamento das chaves reais no Firebase RTDB para atualizações pontuais (sem sobrescrever o nó raiz)
+        const dbKeys = {
+          accounts: {},
+          creditCards: {},
+          categories: {},
+          transactions: {},
+          installments: {}
+        };
+        let hasRunInstallmentRecovery = false;
 
         const failedLogos = reactive({});
         const onLogoError = (url) => { if (url) failedLogos[url] = true; };
@@ -1157,10 +1637,49 @@
           }
         };
 
-        // ================= UTILITÁRIOS =================
+        // ================= UTILITÁRIOS & DATAS =================
+        const MONTH_NAMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+        const MONTH_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
         const round2 = (n) => Number((Number(n) || 0).toFixed(2));
         const formatCurrency = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
         const formatDate = (dateStr) => { if (!dateStr) return ''; const [y, m, d] = dateStr.split('-'); return `${d}/${m}/${y}`; };
+        const formatShortDate = (dateStr) => { if (!dateStr) return ''; const [, m, d] = dateStr.split('-'); return `${d}/${m}`; };
+        const normalizeOwner = (owner) => owner === 'pais' ? 'pais' : 'meu';
+
+        const getTodayStr = () => {
+          const n = new Date();
+          return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+        };
+
+        const getMonthKey = (year, month) => `${year}-${String(month + 1).padStart(2, '0')}`;
+
+        const shiftMonth = (year, month, delta) => {
+          const total = year * 12 + month + delta;
+          const targetY = Math.floor(total / 12);
+          const targetM = ((total % 12) + 12) % 12;
+          return { year: targetY, month: targetM };
+        };
+
+        const diffDays = (fromStr, toStr) => {
+          if (!fromStr || !toStr) return 0;
+          const [fy, fm, fd] = fromStr.split('-').map(Number);
+          const [ty, tm, td] = toStr.split('-').map(Number);
+          return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86400000);
+        };
+
+        const calcDelta = (currentVal, previousVal) => {
+          const curr = round2(currentVal);
+          const prev = round2(previousVal);
+          const diff = round2(curr - prev);
+          let pct = null;
+          if (Math.abs(prev) > 0.005) {
+            pct = round2(((curr - prev) / Math.abs(prev)) * 100);
+          } else if (Math.abs(curr) < 0.005) {
+            pct = 0;
+          }
+          return { current: curr, previous: prev, diff, pct };
+        };
 
         const addMonthsSafe = (dateStr, monthsToAdd) => {
           const [y, m, d] = dateStr.split('-').map(Number);
@@ -1172,24 +1691,44 @@
           return `${targetY}-${String(targetM + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
         };
 
-        const currentMonthFormatted = computed(() => {
-          const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-          return `${months[currentDate.value.getMonth()]} ${currentDate.value.getFullYear()}`;
+        const currentMonthFormatted = computed(() => `${MONTH_NAMES[currentDate.value.getMonth()]} ${currentDate.value.getFullYear()}`);
+        const currentMonthShort = computed(() => `${MONTH_SHORT[currentDate.value.getMonth()]}/${String(currentDate.value.getFullYear()).slice(-2)}`);
+        const currentMonthKey = computed(() => getMonthKey(currentDate.value.getFullYear(), currentDate.value.getMonth()));
+        const todayMonthKey = computed(() => {
+          const now = new Date();
+          return getMonthKey(now.getFullYear(), now.getMonth());
         });
-
-        const currentMonthKey = computed(() => {
-          const y = currentDate.value.getFullYear();
-          const m = String(currentDate.value.getMonth() + 1).padStart(2, '0');
-          return `${y}-${m}`;
+        const isCurrentMonth = computed(() => currentMonthKey.value === todayMonthKey.value);
+        const previousPeriodLabel = computed(() => {
+          const prev = shiftMonth(currentDate.value.getFullYear(), currentDate.value.getMonth(), -1);
+          return `${MONTH_SHORT[prev.month]}/${String(prev.year).slice(-2)}`;
         });
 
         const changeMonth = (delta) => {
           currentDate.value = new Date(currentDate.value.getFullYear(), currentDate.value.getMonth() + delta, 1);
+          monthPickerYear.value = currentDate.value.getFullYear();
+          showMonthPicker.value = false;
           nextTick(() => renderCharts());
+        };
+
+        const selectMonthYear = (year, monthIdx) => {
+          currentDate.value = new Date(year, monthIdx, 1);
+          monthPickerYear.value = year;
+          showMonthPicker.value = false;
+          nextTick(() => renderCharts());
+        };
+
+        const toggleMonthPicker = () => {
+          if (!showMonthPicker.value) {
+            monthPickerYear.value = currentDate.value.getFullYear();
+          }
+          showMonthPicker.value = !showMonthPicker.value;
         };
 
         const goToCurrentMonth = () => {
           currentDate.value = new Date();
+          monthPickerYear.value = currentDate.value.getFullYear();
+          showMonthPicker.value = false;
           nextTick(() => renderCharts());
         };
 
@@ -1205,11 +1744,14 @@
           nextTick(() => renderCharts());
         };
 
+        const SAMS_CLUB_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230067A0'/%3E%3Cpolygon points='32,10 54,32 32,54 10,32' fill='none' stroke='%23FFFFFF' stroke-width='4.5'/%3E%3Cpolygon points='32,18 46,32 32,46 18,32' fill='%2378BE20'/%3E%3C/svg%3E";
+
         const getBankLogo = (name) => {
           if (!name) return null;
           const text = name.toLowerCase();
           if (text.includes('nubank')) return 'https://logospng.org/download/nubank/logo-nubank-roxo-icon-2048.png';
           if (text.includes('inter')) return 'https://logospng.org/download/banco-inter/logo-banco-inter-icon-2048.png';
+          if (text.includes('sam')) return SAMS_CLUB_SVG;
           if (text.includes('itau') || text.includes('itaú')) return 'https://logospng.org/download/itau/logo-itau-2048.png';
           if (text.includes('bradesco')) return 'https://logospng.org/download/banco-bradesco/logo-banco-bradesco-icon-2048.png';
           if (text.includes('santander')) return 'https://logospng.org/download/santander/logo-santander-icon-2048.png';
@@ -1226,8 +1768,66 @@
           return null;
         };
 
-        // ================= FIREBASE STORAGE =================
+        // ================= FIREBASE STORAGE (ESCRITAS PONTUAIS) =================
+        const extractCollectionWithKeys = (rawNode) => {
+          const items = [];
+          const keyById = {};
+          if (!rawNode) return { items, keyById };
+          if (Array.isArray(rawNode)) {
+            rawNode.forEach((item, idx) => {
+              if (item && typeof item === 'object') {
+                items.push(item);
+                if (item.id !== undefined && item.id !== null) keyById[item.id] = String(idx);
+              }
+            });
+          } else if (typeof rawNode === 'object') {
+            Object.entries(rawNode).forEach(([k, item]) => {
+              if (item && typeof item === 'object') {
+                items.push(item);
+                if (item.id !== undefined && item.id !== null) keyById[item.id] = k;
+              }
+            });
+          }
+          return { items, keyById };
+        };
+
+        const patchFirebasePaths = async (updates, successMsg = '') => {
+          if (!updates || Object.keys(updates).length === 0) return;
+          isSaving.value = true;
+          const cleanUpdates = JSON.parse(JSON.stringify(updates));
+          try {
+            await db.ref('fluxoData').update(cleanUpdates);
+            if (successMsg) showToast(successMsg, 'success');
+          } catch (e) {
+            console.error('Erro ao atualizar caminhos pontuais no Firebase:', e);
+            showToast('Falha ao salvar no Firebase! Verifique sua conexão.', 'error', 5000);
+          } finally {
+            isSaving.value = false;
+          }
+        };
+
+        const saveCollections = async (collectionNames, successMsg = '') => {
+          const collectionRefs = {
+            accounts: accounts.value,
+            creditCards: creditCards.value,
+            categories: categories.value,
+            transactions: transactions.value,
+            installments: installments.value,
+            invoiceExceptions: invoiceExceptions.value
+          };
+          const partialPayload = {};
+          (collectionNames || []).forEach((name) => {
+            if (Object.prototype.hasOwnProperty.call(collectionRefs, name)) {
+              partialPayload[name] = collectionRefs[name];
+            }
+          });
+          if (Object.keys(partialPayload).length === 0) return;
+          await patchFirebasePaths(partialPayload, successMsg);
+        };
+
         const recoverMissingInstallments = () => {
+          if (hasRunInstallmentRecovery) return;
+          hasRunInstallmentRecovery = true;
           let madeChanges = false;
           const existingInstallmentIds = new Set(installments.value.map(i => i.id));
           const grouped = {};
@@ -1248,23 +1848,37 @@
               madeChanges = true;
             }
           }
-          if (madeChanges) saveToStorage();
+          if (madeChanges) saveCollections(['installments']);
         };
 
         const initializeStorage = () => {
           document.getElementById('dynamic-title').innerText = appName.value + ' — Controle Pessoal';
           if (activeDataRef) activeDataRef.off();
+          hasRunInstallmentRecovery = false;
           isLoadingData.value = true;
           activeDataRef = db.ref('fluxoData');
           activeDataRef.on('value', (snapshot) => {
             const data = snapshot.val();
             if (data) {
-              accounts.value = Array.isArray(data.accounts) ? data.accounts : Object.values(data.accounts || {});
-              creditCards.value = Array.isArray(data.creditCards) ? data.creditCards : Object.values(data.creditCards || {});
-              categories.value = Array.isArray(data.categories) ? data.categories : Object.values(data.categories || {});
-              transactions.value = Array.isArray(data.transactions) ? data.transactions : Object.values(data.transactions || {});
-              installments.value = Array.isArray(data.installments) ? data.installments : Object.values(data.installments || {});
+              const accData = extractCollectionWithKeys(data.accounts);
+              const cardData = extractCollectionWithKeys(data.creditCards);
+              const catData = extractCollectionWithKeys(data.categories);
+              const txData = extractCollectionWithKeys(data.transactions);
+              const instData = extractCollectionWithKeys(data.installments);
+
+              accounts.value = accData.items;
+              creditCards.value = cardData.items;
+              categories.value = catData.items;
+              transactions.value = txData.items;
+              installments.value = instData.items;
               invoiceExceptions.value = data.invoiceExceptions || {};
+
+              dbKeys.accounts = accData.keyById;
+              dbKeys.creditCards = cardData.keyById;
+              dbKeys.categories = catData.keyById;
+              dbKeys.transactions = txData.keyById;
+              dbKeys.installments = instData.keyById;
+
               recoverMissingInstallments();
             }
             isLoadingData.value = false;
@@ -1276,34 +1890,39 @@
           });
         };
 
-        const saveToStorage = async (successMsg = '') => {
-          isSaving.value = true;
-          const rawPayload = {
-            accounts: accounts.value,
-            creditCards: creditCards.value,
-            categories: categories.value,
-            transactions: transactions.value,
-            installments: installments.value,
-            invoiceExceptions: invoiceExceptions.value
-          };
-          const cleanPayload = JSON.parse(JSON.stringify(rawPayload));
-          try {
-            await db.ref('fluxoData').set(cleanPayload);
-            if (successMsg) showToast(successMsg, 'success');
-          } catch (e) {
-            console.error('Erro ao salvar no Firebase:', e);
-            showToast('Falha ao salvar no Firebase! Verifique sua conexão.', 'error', 5000);
-          } finally {
-            isSaving.value = false;
-          }
-        };
+        // ================= ÍNDICES O(1) DE ENTIDADES =================
+        const cardsById = computed(() => {
+          const map = {};
+          creditCards.value.forEach(c => { map[c.id] = c; });
+          return map;
+        });
 
-        // ================= CICLO DE FATURA =================
+        const categoriesById = computed(() => {
+          const map = {};
+          categories.value.forEach(c => { map[c.id] = c; });
+          return map;
+        });
+
+        const accountsById = computed(() => {
+          const map = {};
+          accounts.value.forEach(a => { map[a.id] = a; });
+          return map;
+        });
+
+        const getCategoryName = (id) => categoriesById.value[id]?.name || 'Geral';
+        const getAccountName = (id) => accountsById.value[id]?.name || 'Conta';
+        const getCardName = (id) => cardsById.value[id]?.name || 'Cartão';
+        const getCardBank = (id) => cardsById.value[id]?.bank || '';
+        const translateStatus = (st) => ({ paid: 'Pago', received: 'Recebido', pending: 'Pendente' }[st] || st);
+
+        const availableCategories = computed(() => categories.value.filter(c => txForm.value.type === 'income' ? c.type === 'income' : c.type !== 'income'));
+
+        // ================= MOTOR CENTRAL DE CICLOS & PERÍODOS =================
         const getDateStr = (cardId, year, month, type) => {
-          const periodKey = `${cardId}_${year}-${String(month + 1).padStart(2, '0')}`;
+          const periodKey = `${cardId}_${getMonthKey(year, month)}`;
           const exc = invoiceExceptions.value[periodKey];
           if (exc && exc[type]) return exc[type];
-          const card = creditCards.value.find(c => c.id === cardId);
+          const card = cardsById.value[cardId];
           const rawDay = card ? (Number(type === 'closingDate' ? card.closingDay : card.dueDay) || 1) : 1;
           const maxDay = new Date(year, month + 1, 0).getDate();
           const safeDay = Math.min(Math.max(rawDay, 1), maxDay);
@@ -1311,18 +1930,100 @@
         };
 
         const getCardCycleDates = (cardId, targetY = currentDate.value.getFullYear(), targetM = currentDate.value.getMonth()) => {
-          let prevY = targetY;
-          let prevM = targetM - 1;
-          if (prevM < 0) { prevM = 11; prevY--; }
+          const prev = shiftMonth(targetY, targetM, -1);
           return {
-            start: getDateStr(cardId, prevY, prevM, 'closingDate'),
+            start: getDateStr(cardId, prev.year, prev.month, 'closingDate'),
             end: getDateStr(cardId, targetY, targetM, 'closingDate'),
             due: getDateStr(cardId, targetY, targetM, 'dueDate')
           };
         };
 
+        const getCardCycleStatus = (cardId, targetY, targetM, cardTxs = []) => {
+          const { start, end, due } = getCardCycleDates(cardId, targetY, targetM);
+          const today = getTodayStr();
+          const hasItems = cardTxs.length > 0;
+          const allPaid = hasItems && cardTxs.every(t => t.status === 'paid');
+
+          if (allPaid) {
+            return {
+              start, end, due,
+              status: 'paid',
+              label: 'Quitada',
+              sublabel: `Venc. ${formatShortDate(due)}`,
+              badgeClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
+            };
+          }
+          if (today < start) {
+            return {
+              start, end, due,
+              status: 'upcoming',
+              label: 'Futura',
+              sublabel: `Abre ${formatShortDate(start)}`,
+              badgeClass: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/25'
+            };
+          }
+          if (today < end) {
+            const daysToClose = diffDays(today, end);
+            return {
+              start, end, due,
+              status: 'open',
+              label: 'Aberta',
+              sublabel: daysToClose === 1 ? 'Fecha amanhã' : `Fecha em ${daysToClose}d (${formatShortDate(end)})`,
+              badgeClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/25'
+            };
+          }
+          if (today <= due) {
+            const daysToDue = diffDays(today, due);
+            return {
+              start, end, due,
+              status: 'closed',
+              label: 'Fechada',
+              sublabel: daysToDue === 0 ? 'Vence hoje' : daysToDue === 1 ? 'Vence amanhã' : `Vence em ${daysToDue}d (${formatShortDate(due)})`,
+              badgeClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/25'
+            };
+          }
+          const hasPending = cardTxs.some(t => t.status !== 'paid');
+          if (hasPending) {
+            const daysLate = diffDays(due, today);
+            return {
+              start, end, due,
+              status: 'overdue',
+              label: 'Vencida',
+              sublabel: `Há ${daysLate}d (${formatShortDate(due)})`,
+              badgeClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25'
+            };
+          }
+          return {
+            start, end, due,
+            status: 'closed',
+            label: 'Fechada',
+            sublabel: `Venc. ${formatShortDate(due)}`,
+            badgeClass: 'bg-slate-500/15 text-slate-500 dark:text-slate-400 border-slate-500/25'
+          };
+        };
+
+        const getInvoicePeriodForDate = (cardId, dateStr) => {
+          if (!cardId || !dateStr || !cardsById.value[cardId]) return null;
+          const [y, m] = dateStr.split('-').map(Number);
+          const baseM = m - 1;
+          for (const offset of [0, 1, -1, 2]) {
+            const cand = shiftMonth(y, baseM, offset);
+            const { start, end, due } = getCardCycleDates(cardId, cand.year, cand.month);
+            if (dateStr >= start && dateStr < end) {
+              return {
+                year: cand.year,
+                month: cand.month,
+                monthLabel: `${MONTH_NAMES[cand.month]} ${cand.year}`,
+                closingDate: end,
+                dueDate: due
+              };
+            }
+          }
+          return null;
+        };
+
         const isTransactionInInvoiceForMonth = (t, targetY, targetM) => {
-          if (!t.cardId || t.type !== 'expense') return false;
+          if (!t.cardId || t.type !== 'expense' || !t.date) return false;
           const { start, end } = getCardCycleDates(t.cardId, targetY, targetM);
           return t.date >= start && t.date < end;
         };
@@ -1331,32 +2032,30 @@
           return isTransactionInInvoiceForMonth(t, currentDate.value.getFullYear(), currentDate.value.getMonth());
         };
 
-        // ================= DASHBOARD =================
-        const getDashboardTransactionsForMonth = (targetY, targetM) => {
-          const baseList = dashboardViewMode.value === 'invoice'
-            ? transactions.value.filter(t => {
-                if (t.cardId && t.type === 'expense') {
-                  return isTransactionInInvoiceForMonth(t, targetY, targetM);
-                }
-                const dt = new Date(t.date + 'T00:00:00');
-                return dt.getFullYear() === targetY && dt.getMonth() === targetM;
-              })
-            : transactions.value.filter(t => {
-                const dt = new Date(t.date + 'T00:00:00');
-                return dt.getFullYear() === targetY && dt.getMonth() === targetM;
-              });
-
-          if (dashboardOwner.value === 'all') return baseList;
-          return baseList.filter(t => (t.owner || 'meu') === dashboardOwner.value);
+        const getPeriodTransactions = ({ year, month, mode = periodViewMode.value, scope = 'all', owner = 'all' }) => {
+          const monthPrefix = getMonthKey(year, month);
+          const list = transactions.value.filter(t => {
+            if (!t.date) return false;
+            if (mode === 'invoice') {
+              if (scope === 'cards_only') {
+                return isTransactionInInvoiceForMonth(t, year, month);
+              }
+              if (t.cardId && t.type === 'expense') {
+                return isTransactionInInvoiceForMonth(t, year, month);
+              }
+              return t.date.startsWith(monthPrefix);
+            }
+            if (scope === 'cards_only' && !(t.cardId && t.type === 'expense')) return false;
+            return t.date.startsWith(monthPrefix);
+          });
+          if (owner === 'all') return list;
+          return list.filter(t => normalizeOwner(t.owner) === owner);
         };
 
-        const dashboardTransactions = computed(() => {
-          return getDashboardTransactionsForMonth(currentDate.value.getFullYear(), currentDate.value.getMonth());
-        });
-
-        const dashboardMetrics = computed(() => {
+        const computeMetrics = (txList) => {
           let incomeRealized = 0, incomePending = 0, expenseRealized = 0, expensePending = 0;
-          dashboardTransactions.value.forEach(t => {
+          let expenseMeu = 0, expensePais = 0;
+          txList.forEach(t => {
             const val = Number(t.amount) || 0;
             if (t.type === 'income') {
               if (t.status === 'received' || t.status === 'paid') incomeRealized += val;
@@ -1364,6 +2063,8 @@
             } else if (t.type === 'expense') {
               if (t.status === 'paid') expenseRealized += val;
               else expensePending += val;
+              if (normalizeOwner(t.owner) === 'pais') expensePais += val;
+              else expenseMeu += val;
             }
           });
           const totalIncome = round2(incomeRealized + incomePending);
@@ -1378,38 +2079,234 @@
             totalIncome,
             totalExpense,
             netSavings,
-            savingsRate
+            savingsRate,
+            expenseMeu: round2(expenseMeu),
+            expensePais: round2(expensePais)
+          };
+        };
+
+        const computeExpenseComposition = (txList) => {
+          let installment = 0, recurring = 0, oneoff = 0;
+          txList.forEach(t => {
+            if (t.type !== 'expense') return;
+            const val = Number(t.amount) || 0;
+            if (t.installmentTotal || t.installmentId) {
+              installment += val;
+            } else if (t.isRecurring || categoriesById.value[t.categoryId]?.type === 'fixed_expense') {
+              recurring += val;
+            } else {
+              oneoff += val;
+            }
+          });
+          const total = round2(installment + recurring + oneoff);
+          const pct = (v) => total > 0 ? round2((v / total) * 100) : 0;
+          return {
+            installment: round2(installment),
+            recurring: round2(recurring),
+            oneoff: round2(oneoff),
+            committed: round2(installment + recurring),
+            total,
+            installmentPct: pct(installment),
+            recurringPct: pct(recurring),
+            oneoffPct: pct(oneoff),
+            committedPct: pct(installment + recurring)
+          };
+        };
+
+        // ================= DASHBOARD =================
+        const dashboardPeriodAllOwnerTransactions = computed(() => {
+          return getPeriodTransactions({
+            year: currentDate.value.getFullYear(),
+            month: currentDate.value.getMonth(),
+            mode: periodViewMode.value,
+            scope: 'all',
+            owner: 'all'
+          });
+        });
+
+        const dashboardTransactions = computed(() => {
+          if (dashboardOwner.value === 'all') return dashboardPeriodAllOwnerTransactions.value;
+          return dashboardPeriodAllOwnerTransactions.value.filter(t => normalizeOwner(t.owner) === dashboardOwner.value);
+        });
+
+        const previousPeriodTransactions = computed(() => {
+          const prev = shiftMonth(currentDate.value.getFullYear(), currentDate.value.getMonth(), -1);
+          return getPeriodTransactions({
+            year: prev.year,
+            month: prev.month,
+            mode: periodViewMode.value,
+            scope: 'all',
+            owner: dashboardOwner.value
+          });
+        });
+
+        const dashboardMetrics = computed(() => computeMetrics(dashboardTransactions.value));
+        const dashboardAllOwnerMetrics = computed(() => computeMetrics(dashboardPeriodAllOwnerTransactions.value));
+        const previousPeriodMetrics = computed(() => computeMetrics(previousPeriodTransactions.value));
+
+        const periodComparison = computed(() => ({
+          income: calcDelta(dashboardMetrics.value.totalIncome, previousPeriodMetrics.value.totalIncome),
+          expense: calcDelta(dashboardMetrics.value.totalExpense, previousPeriodMetrics.value.totalExpense),
+          net: calcDelta(dashboardMetrics.value.netSavings, previousPeriodMetrics.value.netSavings)
+        }));
+
+        const dashboardOwnerSplit = computed(() => {
+          const m = dashboardAllOwnerMetrics.value;
+          const total = round2(m.expenseMeu + m.expensePais);
+          return {
+            meu: m.expenseMeu,
+            pais: m.expensePais,
+            total,
+            meuPct: total > 0 ? round2((m.expenseMeu / total) * 100) : 0,
+            paisPct: total > 0 ? round2((m.expensePais / total) * 100) : 0
           };
         });
 
+        const dashboardExpenseComposition = computed(() => computeExpenseComposition(dashboardTransactions.value));
+
         const totalAccountsBalance = computed(() => round2(accounts.value.reduce((acc, curr) => acc + (Number(curr.balance) || 0), 0)));
-        const projectedMonthEndBalance = computed(() => round2(totalAccountsBalance.value + dashboardMetrics.value.incomePending - dashboardMetrics.value.expensePending));
+        // Projeção sempre sobre o fluxo real das contas (não distorce quando o filtro visual Meu/Pais está ativo)
+        const projectedMonthEndBalance = computed(() => round2(totalAccountsBalance.value + dashboardAllOwnerMetrics.value.incomePending - dashboardAllOwnerMetrics.value.expensePending));
 
         const totalFutureInstallmentsAmount = computed(() => {
           return round2(transactions.value
-            .filter(t => t.installmentId && (t.status === 'pending' || t.status === 'overdue') && (dashboardOwner.value === 'all' || (t.owner || 'meu') === dashboardOwner.value))
+            .filter(t => t.installmentId && t.status !== 'paid' && (dashboardOwner.value === 'all' || normalizeOwner(t.owner) === dashboardOwner.value))
             .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0));
         });
 
-        const dashboardCardsSummary = computed(() => {
+        // Fonte única de verdade para resumo por cartão (reutilizada em Dashboard e Contas & Cartões)
+        const cardsSummaryByMonth = computed(() => {
           const targetY = currentDate.value.getFullYear();
           const targetM = currentDate.value.getMonth();
+          const prev = shiftMonth(targetY, targetM, -1);
+
           return creditCards.value.map(card => {
-            const total = transactions.value
-              .filter(t => t.cardId === card.id && isTransactionInInvoiceForMonth(t, targetY, targetM) && (dashboardOwner.value === 'all' || (t.owner || 'meu') === dashboardOwner.value))
-              .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+            const cardTxs = transactions.value.filter(t => t.cardId === card.id && isTransactionInInvoiceForMonth(t, targetY, targetM));
+            const prevTxs = transactions.value.filter(t => t.cardId === card.id && isTransactionInInvoiceForMonth(t, prev.year, prev.month));
+
+            let meu = 0, pais = 0, reconciledCount = 0, pendingCount = 0, pendingAmount = 0;
+            cardTxs.forEach(t => {
+              const val = Number(t.amount) || 0;
+              if (normalizeOwner(t.owner) === 'pais') pais += val;
+              else meu += val;
+              if (t.reconciled) reconciledCount++;
+              if (t.status !== 'paid') { pendingCount++; pendingAmount += val; }
+            });
+            const totalAll = round2(meu + pais);
+
+            let prevMeu = 0, prevPais = 0;
+            prevTxs.forEach(t => {
+              const val = Number(t.amount) || 0;
+              if (normalizeOwner(t.owner) === 'pais') prevPais += val;
+              else prevMeu += val;
+            });
+            const prevAll = round2(prevMeu + prevPais);
+
+            const cycleInfo = getCardCycleStatus(card.id, targetY, targetM, cardTxs);
+
             return {
               ...card,
-              total: round2(total),
-              dueDate: getDateStr(card.id, targetY, targetM, 'dueDate')
+              totalAll,
+              prevAll,
+              meu: round2(meu),
+              pais: round2(pais),
+              prevMeu: round2(prevMeu),
+              prevPais: round2(prevPais),
+              meuPct: totalAll > 0 ? round2((meu / totalAll) * 100) : 0,
+              paisPct: totalAll > 0 ? round2((pais / totalAll) * 100) : 0,
+              totalCount: cardTxs.length,
+              reconciledCount,
+              pendingCount,
+              pendingAmount: round2(pendingAmount),
+              dueDate: cycleInfo.due,
+              closingDate: cycleInfo.end,
+              cycleStart: cycleInfo.start,
+              cycleStatus: cycleInfo.status,
+              statusLabel: cycleInfo.label,
+              statusSublabel: cycleInfo.sublabel,
+              statusBadgeClass: cycleInfo.badgeClass
             };
           });
+        });
+
+        const dashboardCardsSummary = computed(() => {
+          return cardsSummaryByMonth.value.map(card => {
+            const total = dashboardOwner.value === 'meu' ? card.meu : dashboardOwner.value === 'pais' ? card.pais : card.totalAll;
+            const prevTotal = dashboardOwner.value === 'meu' ? card.prevMeu : dashboardOwner.value === 'pais' ? card.prevPais : card.prevAll;
+            const delta = calcDelta(total, prevTotal);
+            return {
+              ...card,
+              total,
+              prevTotal,
+              delta
+            };
+          });
+        });
+
+        const periodStatusInfo = computed(() => {
+          if (periodViewMode.value === 'invoice' && cardsSummaryByMonth.value.length > 0) {
+            const statuses = cardsSummaryByMonth.value.map(c => c.cycleStatus);
+            if (statuses.includes('open')) {
+              return { label: 'Ciclo em andamento', badgeClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/25' };
+            }
+            if (statuses.every(s => s === 'upcoming')) {
+              return { label: 'Ciclo futuro', badgeClass: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/25' };
+            }
+            if (statuses.includes('overdue')) {
+              return { label: 'Fatura vencida', badgeClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25' };
+            }
+            return { label: 'Ciclo fechado', badgeClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25' };
+          }
+          if (currentMonthKey.value < todayMonthKey.value) {
+            return { label: 'Mês fechado', badgeClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25' };
+          }
+          if (currentMonthKey.value > todayMonthKey.value) {
+            return { label: 'Mês futuro', badgeClass: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/25' };
+          }
+          return { label: 'Mês em andamento', badgeClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/25' };
+        });
+
+        const topCategoriesBreakdown = computed(() => {
+          const currMap = {};
+          const prevMap = {};
+          let totalCurr = 0;
+
+          dashboardTransactions.value.forEach(t => {
+            if (t.type !== 'expense') return;
+            const cName = getCategoryName(t.categoryId);
+            const val = Number(t.amount) || 0;
+            currMap[cName] = round2((currMap[cName] || 0) + val);
+            totalCurr += val;
+          });
+
+          previousPeriodTransactions.value.forEach(t => {
+            if (t.type !== 'expense') return;
+            const cName = getCategoryName(t.categoryId);
+            prevMap[cName] = round2((prevMap[cName] || 0) + (Number(t.amount) || 0));
+          });
+
+          const palette = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#14b8a6', '#f97316', '#94a3b8'];
+          return Object.entries(currMap)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5)
+            .map(([name, amount], idx) => ({
+              name,
+              amount,
+              pct: totalCurr > 0 ? round2((amount / totalCurr) * 100) : 0,
+              delta: calcDelta(amount, prevMap[name] || 0),
+              color: palette[idx % palette.length]
+            }));
         });
 
         const openCardReport = (cardId) => {
           selectedReportCard.value = cardId;
           invoiceFilter.value = dashboardOwner.value;
+          invoiceReconcileFilter.value = 'all';
           currentTab.value = 'reports';
+        };
+
+        const toggleDashboardOwnerFilter = (owner) => {
+          dashboardOwner.value = dashboardOwner.value === owner ? 'all' : owner;
         };
 
         // ================= LANÇAMENTOS & FILTROS =================
@@ -1425,35 +2322,48 @@
           return Array.from(subs).sort();
         });
 
-        const currentMonthTransactions = computed(() => {
-          const y = currentDate.value.getFullYear();
-          const m = currentDate.value.getMonth();
-          return transactions.value.filter(t => {
-            const dt = new Date(t.date + 'T00:00:00');
-            return dt.getFullYear() === y && dt.getMonth() === m;
-          });
-        });
-
         const selectedCardCycleInfo = computed(() => {
           if (filterCard.value === 'all') return null;
           return getCardCycleDates(filterCard.value);
         });
 
+        const activeSecondaryFiltersCount = computed(() => {
+          let count = 0;
+          if (filterType.value !== 'all') count++;
+          if (filterCategory.value !== 'all') count++;
+          if (filterSubCategory.value !== 'all') count++;
+          if (filterStatus.value !== 'all') count++;
+          if (filterInstallment.value !== 'all') count++;
+          return count;
+        });
+
         const hasActiveFilters = computed(() => {
           return searchQuery.value.trim() !== '' ||
-            filterViewMode.value !== 'month' ||
             filterCard.value !== 'all' ||
             filterType.value !== 'all' ||
             filterCategory.value !== 'all' ||
             filterSubCategory.value !== 'all' ||
             filterOwner.value !== 'all' ||
             filterStatus.value !== 'all' ||
-            filterInstallment.value !== 'all';
+            filterInstallment.value !== 'all' ||
+            (periodViewMode.value === 'invoice' && filterInvoiceScope.value !== 'all');
+        });
+
+        const activeFilterChips = computed(() => {
+          const chips = [];
+          if (filterCard.value !== 'all') chips.push({ key: 'card', label: `Cartão: ${getCardName(filterCard.value)}`, clear: () => { filterCard.value = 'all'; } });
+          if (filterOwner.value !== 'all') chips.push({ key: 'owner', label: `Resp.: ${filterOwner.value === 'meu' ? 'Meu' : 'Pais'}`, clear: () => { filterOwner.value = 'all'; } });
+          if (filterType.value !== 'all') chips.push({ key: 'type', label: filterType.value === 'income' ? 'Entradas' : filterType.value === 'expense' ? 'Despesas' : 'Transferências', clear: () => { filterType.value = 'all'; } });
+          if (filterCategory.value !== 'all') chips.push({ key: 'category', label: `Cat.: ${getCategoryName(filterCategory.value)}`, clear: () => { filterCategory.value = 'all'; } });
+          if (filterSubCategory.value !== 'all') chips.push({ key: 'sub', label: `Sub.: ${filterSubCategory.value}`, clear: () => { filterSubCategory.value = 'all'; } });
+          if (filterStatus.value !== 'all') chips.push({ key: 'status', label: filterStatus.value === 'paid' ? 'Pagos' : 'Pendentes', clear: () => { filterStatus.value = 'all'; } });
+          if (filterInstallment.value !== 'all') chips.push({ key: 'inst', label: filterInstallment.value === 'installment_only' ? 'Parceladas' : 'À Vista', clear: () => { filterInstallment.value = 'all'; } });
+          return chips;
         });
 
         const clearFilters = () => {
           searchQuery.value = '';
-          filterViewMode.value = 'month';
+          filterInvoiceScope.value = 'all';
           filterCard.value = 'all';
           filterType.value = 'all';
           filterCategory.value = 'all';
@@ -1469,17 +2379,21 @@
         };
 
         const filteredTransactions = computed(() => {
-          const sourceList = filterViewMode.value === 'invoice'
-            ? transactions.value.filter(t => isTransactionInCurrentInvoice(t))
-            : currentMonthTransactions.value;
+          const sourceList = getPeriodTransactions({
+            year: currentDate.value.getFullYear(),
+            month: currentDate.value.getMonth(),
+            mode: periodViewMode.value,
+            scope: periodViewMode.value === 'invoice' ? filterInvoiceScope.value : 'all',
+            owner: 'all'
+          });
 
+          const q = searchQuery.value.toLowerCase().trim();
           const filtered = sourceList.filter(item => {
-            const q = searchQuery.value.toLowerCase().trim();
-            if (q && !item.description.toLowerCase().includes(q) && !(item.subCategory && item.subCategory.toLowerCase().includes(q))) return false;
+            if (q && !(item.description || '').toLowerCase().includes(q) && !(item.subCategory && item.subCategory.toLowerCase().includes(q))) return false;
             if (filterType.value !== 'all' && item.type !== filterType.value) return false;
             if (filterCategory.value !== 'all' && item.categoryId !== filterCategory.value) return false;
             if (filterSubCategory.value !== 'all' && (item.subCategory || '').trim() !== filterSubCategory.value) return false;
-            if (filterOwner.value !== 'all' && (item.owner || 'meu') !== filterOwner.value) return false;
+            if (filterOwner.value !== 'all' && normalizeOwner(item.owner) !== filterOwner.value) return false;
             if (filterStatus.value === 'paid' && item.status !== 'paid' && item.status !== 'received') return false;
             if (filterStatus.value === 'pending' && (item.status === 'paid' || item.status === 'received')) return false;
             if (filterInstallment.value === 'installment_only' && !item.installmentTotal) return false;
@@ -1491,41 +2405,51 @@
           const dir = sortDir.value === 'asc' ? 1 : -1;
           return filtered.sort((a, b) => {
             if (sortKey.value === 'amount') return (Number(a.amount) - Number(b.amount)) * dir;
-            if (sortKey.value === 'description') return a.description.localeCompare(b.description, 'pt-BR') * dir;
-            return a.date.localeCompare(b.date) * dir;
+            if (sortKey.value === 'description') return (a.description || '').localeCompare(b.description || '', 'pt-BR') * dir;
+            return (a.date || '').localeCompare(b.date || '') * dir;
           });
         });
 
         const filteredTotals = computed(() => {
-          let income = 0, expense = 0, meu = 0, pais = 0;
-          filteredTransactions.value.forEach(t => {
-            const val = Number(t.amount) || 0;
-            if (t.type === 'income') {
-              income += val;
-            } else if (t.type === 'expense') {
-              expense += val;
-              if (t.owner === 'pais') pais += val;
-              else meu += val;
-            }
-          });
-          return { income: round2(income), expense: round2(expense), net: round2(income - expense), meu: round2(meu), pais: round2(pais) };
+          const m = computeMetrics(filteredTransactions.value);
+          return {
+            income: m.totalIncome,
+            expense: m.totalExpense,
+            net: m.netSavings,
+            meu: m.expenseMeu,
+            pais: m.expensePais
+          };
         });
 
-        // ================= PARCELAMENTOS =================
+        // ================= PARCELAMENTOS (O(T + I)) =================
+        const transactionsByInstallmentId = computed(() => {
+          const map = new Map();
+          transactions.value.forEach(t => {
+            if (!t.installmentId) return;
+            if (!map.has(t.installmentId)) map.set(t.installmentId, []);
+            map.get(t.installmentId).push(t);
+          });
+          return map;
+        });
+
         const installmentSummaryList = computed(() => {
           return installments.value.map(inst => {
-            const relTx = transactions.value.filter(t => t.installmentId === inst.id).sort((a, b) => a.date.localeCompare(b.date));
-            const paidTx = relTx.filter(t => t.status === 'paid');
-            const pendingTx = relTx.filter(t => t.status !== 'paid');
-            const paidAmount = round2(paidTx.reduce((sum, t) => sum + Number(t.amount), 0));
-            const remainingAmount = round2(pendingTx.reduce((sum, t) => sum + Number(t.amount), 0));
+            const relTx = [...(transactionsByInstallmentId.value.get(inst.id) || [])].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+            let paidCount = 0, paidAmount = 0, remainingAmount = 0;
+            relTx.forEach(t => {
+              const val = Number(t.amount) || 0;
+              if (t.status === 'paid') { paidCount++; paidAmount += val; }
+              else { remainingAmount += val; }
+            });
+            paidAmount = round2(paidAmount);
+            remainingAmount = round2(remainingAmount);
             const lastTx = relTx[relTx.length - 1];
-            const owner = relTx[0]?.owner || 'meu';
+            const owner = normalizeOwner(relTx[0]?.owner);
             return {
               ...inst,
               owner,
               totalCount: inst.installmentsCount || relTx.length,
-              paidCount: paidTx.length,
+              paidCount,
               paidAmount,
               remainingAmount,
               lastDueDate: lastTx?.date || '',
@@ -1543,18 +2467,6 @@
           }).sort((a, b) => (a.lastDueDate || '').localeCompare(b.lastDueDate || ''));
         });
 
-        // ================= HELPERS DE ENTIDADES =================
-        const getCategoryName = (id) => categories.value.find(c => c.id === id)?.name || 'Geral';
-        const getAccountName = (id) => accounts.value.find(a => a.id === id)?.name || 'Conta';
-        const getCardName = (id) => creditCards.value.find(c => c.id === id)?.name || 'Cartão';
-        const getCardBank = (id) => creditCards.value.find(c => c.id === id)?.bank || '';
-
-        const getCardSpent = (cardId) => round2(transactions.value.filter(t => t.cardId === cardId && isTransactionInCurrentInvoice(t)).reduce((sum, t) => sum + Number(t.amount), 0));
-        const getCardSpentByOwner = (cardId, ownerType) => round2(transactions.value.filter(t => t.cardId === cardId && isTransactionInCurrentInvoice(t) && (t.owner || 'meu') === ownerType).reduce((sum, t) => sum + Number(t.amount), 0));
-        const translateStatus = (st) => ({ paid: 'Pago', received: 'Recebido', pending: 'Pendente' }[st] || st);
-
-        const availableCategories = computed(() => categories.value.filter(c => txForm.value.type === 'income' ? c.type === 'income' : c.type !== 'income'));
-
         // ================= RELATÓRIOS & CONCILIAÇÃO =================
         const currentInvoiceDetails = computed(() => {
           if (!selectedReportCard.value || selectedReportCard.value === 'all') return { closingDate: '', dueDate: '' };
@@ -1568,7 +2480,7 @@
 
         const reportHeaderTitle = computed(() => {
           if (selectedReportCard.value === 'all') return 'Todas as Faturas (Consolidado)';
-          const card = creditCards.value.find(c => c.id === selectedReportCard.value);
+          const card = cardsById.value[selectedReportCard.value];
           return card ? `${card.name} (${card.bank})` : 'Fatura';
         });
 
@@ -1576,36 +2488,47 @@
 
         const invoiceTransactions = computed(() => {
           if (!selectedReportCard.value) return [];
-          if (selectedReportCard.value === 'all') {
-            return transactions.value
-              .filter(t => isTransactionInCurrentInvoice(t))
-              .sort((a, b) => a.date.localeCompare(b.date));
-          }
-          const cardId = selectedReportCard.value;
-          return transactions.value
-            .filter(t => t.cardId === cardId && isTransactionInCurrentInvoice(t))
-            .sort((a, b) => a.date.localeCompare(b.date));
+          const list = getPeriodTransactions({
+            year: currentDate.value.getFullYear(),
+            month: currentDate.value.getMonth(),
+            mode: 'invoice',
+            scope: 'cards_only',
+            owner: 'all'
+          });
+          const byCard = selectedReportCard.value === 'all'
+            ? list
+            : list.filter(t => t.cardId === selectedReportCard.value);
+          return byCard.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
         });
 
-        const invoiceTotal = computed(() => round2(invoiceTransactions.value.reduce((sum, t) => sum + Number(t.amount), 0)));
-        const invoiceTotalMeu = computed(() => round2(invoiceTransactions.value.filter(t => (t.owner || 'meu') === 'meu').reduce((sum, t) => sum + Number(t.amount), 0)));
-        const invoiceTotalPais = computed(() => round2(invoiceTransactions.value.filter(t => t.owner === 'pais').reduce((sum, t) => sum + Number(t.amount), 0)));
+        const invoiceTotalsSummary = computed(() => computeMetrics(invoiceTransactions.value));
+        const invoiceTotal = computed(() => invoiceTotalsSummary.value.totalExpense);
+        const invoiceTotalMeu = computed(() => invoiceTotalsSummary.value.expenseMeu);
+        const invoiceTotalPais = computed(() => invoiceTotalsSummary.value.expensePais);
 
         const filteredInvoiceTransactions = computed(() => {
-          if (invoiceFilter.value === 'meu') return invoiceTransactions.value.filter(t => (t.owner || 'meu') === 'meu');
-          if (invoiceFilter.value === 'pais') return invoiceTransactions.value.filter(t => t.owner === 'pais');
-          return invoiceTransactions.value;
+          return invoiceTransactions.value.filter(t => {
+            if (invoiceFilter.value !== 'all' && normalizeOwner(t.owner) !== invoiceFilter.value) return false;
+            if (invoiceReconcileFilter.value === 'unreconciled' && t.reconciled) return false;
+            if (invoiceReconcileFilter.value === 'pending' && t.status === 'paid') return false;
+            return true;
+          });
         });
 
         const displayedInvoiceTotal = computed(() => round2(filteredInvoiceTransactions.value.reduce((sum, t) => sum + Number(t.amount), 0)));
 
         const reconciledStats = computed(() => {
-          const recs = filteredInvoiceTransactions.value.filter(t => t.reconciled);
+          const allRecs = invoiceTransactions.value.filter(t => t.reconciled);
+          const totalCount = invoiceTransactions.value.length;
           return {
-            count: recs.length,
-            amount: round2(recs.reduce((s, t) => s + Number(t.amount), 0))
+            count: allRecs.length,
+            totalCount,
+            pct: totalCount > 0 ? Math.round((allRecs.length / totalCount) * 100) : 0,
+            amount: round2(allRecs.reduce((s, t) => s + Number(t.amount), 0))
           };
         });
+
+        const unreconciledVisibleCount = computed(() => filteredInvoiceTransactions.value.filter(t => !t.reconciled).length);
 
         const pendingInvoiceStats = computed(() => {
           const pends = filteredInvoiceTransactions.value.filter(t => t.status !== 'paid');
@@ -1621,16 +2544,40 @@
           bankInvoiceAmount.value = getPref(bankAmountStorageKey.value, '');
         };
 
+        // Compara SEMPRE contra o total integral da fatura do cartão (invoiceTotal), evitando falsas diferenças ao filtrar Meu/Pais
         const invoiceDifference = computed(() => {
           if (bankInvoiceAmount.value === '' || bankInvoiceAmount.value === null) return null;
           const bankVal = Number(bankInvoiceAmount.value);
           if (Number.isNaN(bankVal)) return null;
-          return round2(displayedInvoiceTotal.value - bankVal);
+          return round2(invoiceTotal.value - bankVal);
         });
 
         const toggleReconciled = (item) => {
           item.reconciled = !item.reconciled;
-          saveToStorage();
+          const dbKey = dbKeys.transactions[item.id];
+          if (dbKey !== undefined) {
+            patchFirebasePaths({ [`transactions/${dbKey}/reconciled`]: item.reconciled });
+          } else {
+            saveCollections(['transactions']);
+          }
+        };
+
+        const markAllVisibleReconciled = () => {
+          const toMark = filteredInvoiceTransactions.value.filter(t => !t.reconciled);
+          if (toMark.length === 0) return;
+          const updates = {};
+          let allHaveKeys = true;
+          toMark.forEach(t => {
+            t.reconciled = true;
+            const dbKey = dbKeys.transactions[t.id];
+            if (dbKey !== undefined) updates[`transactions/${dbKey}/reconciled`] = true;
+            else allHaveKeys = false;
+          });
+          if (allHaveKeys) {
+            patchFirebasePaths(updates, `${toMark.length} itens marcados como conferidos!`);
+          } else {
+            saveCollections(['transactions'], `${toMark.length} itens marcados como conferidos!`);
+          }
         };
 
         const openPayInvoiceModal = () => {
@@ -1645,12 +2592,34 @@
           const pendingItems = filteredInvoiceTransactions.value.filter(t => t.status !== 'paid');
           if (pendingItems.length === 0) { activeModal.value = null; return; }
           const totalPaid = round2(pendingItems.reduce((s, t) => s + Number(t.amount), 0));
-          pendingItems.forEach(t => { t.status = 'paid'; });
+          const updates = {};
+          let allHaveKeys = true;
+
+          pendingItems.forEach(t => {
+            t.status = 'paid';
+            const dbKey = dbKeys.transactions[t.id];
+            if (dbKey !== undefined) updates[`transactions/${dbKey}/status`] = 'paid';
+            else allHaveKeys = false;
+          });
+
+          let touchedAccount = false;
           if (payInvoiceForm.value.deductFromAccount && payInvoiceForm.value.accountId) {
-            const acc = accounts.value.find(a => a.id === payInvoiceForm.value.accountId);
-            if (acc) acc.balance = round2(Number(acc.balance) - totalPaid);
+            const acc = accountsById.value[payInvoiceForm.value.accountId];
+            if (acc) {
+              acc.balance = round2(Number(acc.balance) - totalPaid);
+              touchedAccount = true;
+              const accKey = dbKeys.accounts[acc.id];
+              if (accKey !== undefined) updates[`accounts/${accKey}/balance`] = acc.balance;
+              else allHaveKeys = false;
+            }
           }
-          saveToStorage(`Fatura liquidada (${pendingItems.length} itens • ${formatCurrency(totalPaid)})!`);
+
+          const msg = `Fatura liquidada (${pendingItems.length} itens • ${formatCurrency(totalPaid)})!`;
+          if (allHaveKeys) {
+            patchFirebasePaths(updates, msg);
+          } else {
+            saveCollections(touchedAccount ? ['transactions', 'accounts'] : ['transactions'], msg);
+          }
           activeModal.value = null;
           nextTick(() => renderCharts());
         };
@@ -1663,8 +2632,9 @@
         const saveInvoiceDates = () => {
           const cardId = selectedReportCard.value;
           const periodKey = `${cardId}_${currentMonthKey.value}`;
-          invoiceExceptions.value[periodKey] = { closingDate: invoiceDateForm.value.closingDate, dueDate: invoiceDateForm.value.dueDate };
-          saveToStorage('Exceção de datas salva!');
+          const nextExc = { closingDate: invoiceDateForm.value.closingDate, dueDate: invoiceDateForm.value.dueDate };
+          invoiceExceptions.value[periodKey] = nextExc;
+          patchFirebasePaths({ [`invoiceExceptions/${periodKey}`]: nextExc }, 'Exceção de datas salva!');
           activeModal.value = null;
         };
 
@@ -1870,6 +2840,11 @@
           return `${txInstallmentsCount.value}x de ${formatCurrency(dist.rest)} (Total: ${formatCurrency(dist.total)})`;
         });
 
+        const txInvoicePreview = computed(() => {
+          if (txForm.value.type !== 'expense' || txPaymentMethod.value !== 'card' || !txForm.value.cardId || !txForm.value.date) return null;
+          return getInvoicePeriodForDate(txForm.value.cardId, txForm.value.date);
+        });
+
         const editTransaction = (item) => {
           editingTransactionId.value = item.id;
           autoFillNotice.value = false;
@@ -1880,7 +2855,7 @@
             type: item.type,
             categoryId: item.categoryId || '',
             subCategory: item.subCategory || '',
-            owner: item.owner || 'meu',
+            owner: normalizeOwner(item.owner),
             accountId: item.accountId || '',
             cardId: item.cardId || '',
             destinationAccountId: item.destinationAccountId || ''
@@ -1891,33 +2866,37 @@
         };
 
         const revertAccountImpact = (tx) => {
+          let changed = false;
           if (tx.status === 'received' && tx.type === 'income' && tx.accountId) {
-            const acc = accounts.value.find(a => a.id === tx.accountId);
-            if (acc) acc.balance = round2(Number(acc.balance) - Number(tx.amount));
+            const acc = accountsById.value[tx.accountId];
+            if (acc) { acc.balance = round2(Number(acc.balance) - Number(tx.amount)); changed = true; }
           } else if (tx.status === 'paid' && tx.type === 'expense' && tx.accountId) {
-            const acc = accounts.value.find(a => a.id === tx.accountId);
-            if (acc) acc.balance = round2(Number(acc.balance) + Number(tx.amount));
+            const acc = accountsById.value[tx.accountId];
+            if (acc) { acc.balance = round2(Number(acc.balance) + Number(tx.amount)); changed = true; }
           } else if (tx.type === 'transfer') {
-            const orig = accounts.value.find(a => a.id === tx.accountId);
-            const dest = accounts.value.find(a => a.id === tx.destinationAccountId);
-            if (orig) orig.balance = round2(Number(orig.balance) + Number(tx.amount));
-            if (dest) dest.balance = round2(Number(dest.balance) - Number(tx.amount));
+            const orig = accountsById.value[tx.accountId];
+            const dest = accountsById.value[tx.destinationAccountId];
+            if (orig) { orig.balance = round2(Number(orig.balance) + Number(tx.amount)); changed = true; }
+            if (dest) { dest.balance = round2(Number(dest.balance) - Number(tx.amount)); changed = true; }
           }
+          return changed;
         };
 
         const applyAccountImpact = (tx) => {
+          let changed = false;
           if (tx.status === 'received' && tx.type === 'income' && tx.accountId) {
-            const acc = accounts.value.find(a => a.id === tx.accountId);
-            if (acc) acc.balance = round2(Number(acc.balance) + Number(tx.amount));
+            const acc = accountsById.value[tx.accountId];
+            if (acc) { acc.balance = round2(Number(acc.balance) + Number(tx.amount)); changed = true; }
           } else if (tx.status === 'paid' && tx.type === 'expense' && tx.accountId) {
-            const acc = accounts.value.find(a => a.id === tx.accountId);
-            if (acc) acc.balance = round2(Number(acc.balance) - Number(tx.amount));
+            const acc = accountsById.value[tx.accountId];
+            if (acc) { acc.balance = round2(Number(acc.balance) - Number(tx.amount)); changed = true; }
           } else if (tx.type === 'transfer') {
-            const orig = accounts.value.find(a => a.id === tx.accountId);
-            const dest = accounts.value.find(a => a.id === tx.destinationAccountId);
-            if (orig) orig.balance = round2(Number(orig.balance) - Number(tx.amount));
-            if (dest) dest.balance = round2(Number(dest.balance) + Number(tx.amount));
+            const orig = accountsById.value[tx.accountId];
+            const dest = accountsById.value[tx.destinationAccountId];
+            if (orig) { orig.balance = round2(Number(orig.balance) - Number(tx.amount)); changed = true; }
+            if (dest) { dest.balance = round2(Number(dest.balance) + Number(tx.amount)); changed = true; }
           }
+          return changed;
         };
 
         const saveTransaction = () => {
@@ -1940,6 +2919,7 @@
           const status = form.type === 'transfer' ? 'paid' : (txIsPaid.value ? (form.type === 'income' ? 'received' : 'paid') : 'pending');
           const totalAmount = round2(form.amount);
           let toastMessage = 'Movimentação salva!';
+          const touched = new Set(['transactions']);
 
           if (editingTransactionId.value) {
             const index = transactions.value.findIndex(t => t.id === editingTransactionId.value);
@@ -1954,7 +2934,7 @@
                     t.amount = totalAmount;
                     t.categoryId = form.categoryId;
                     t.subCategory = form.subCategory;
-                    t.owner = form.type !== 'transfer' ? form.owner : 'meu';
+                    t.owner = form.type !== 'transfer' ? normalizeOwner(form.owner) : 'meu';
                     t.cardId = (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null;
 
                     if (t.id === oldTx.id) {
@@ -1970,10 +2950,11 @@
                   installments.value[instIndex].cardId = (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null;
                   installments.value[instIndex].categoryId = form.categoryId;
                   installments.value[instIndex].totalAmount = round2(updatedSum);
+                  touched.add('installments');
                 }
                 toastMessage = 'Todas as parcelas foram atualizadas!';
               } else {
-                revertAccountImpact(oldTx);
+                if (revertAccountImpact(oldTx)) touched.add('accounts');
                 const updatedTx = {
                   ...oldTx,
                   description: form.description,
@@ -1982,14 +2963,14 @@
                   type: form.type,
                   categoryId: form.type !== 'transfer' ? form.categoryId : '',
                   subCategory: form.subCategory,
-                  owner: form.type !== 'transfer' ? form.owner : 'meu',
+                  owner: form.type !== 'transfer' ? normalizeOwner(form.owner) : 'meu',
                   accountId: (txPaymentMethod.value === 'account' || form.type === 'income' || form.type === 'transfer') ? form.accountId : null,
                   cardId: (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null,
                   destinationAccountId: form.type === 'transfer' ? form.destinationAccountId : null,
                   status
                 };
                 transactions.value[index] = updatedTx;
-                applyAccountImpact(updatedTx);
+                if (applyAccountImpact(updatedTx)) touched.add('accounts');
                 toastMessage = 'Lançamento atualizado!';
               }
             }
@@ -2009,6 +2990,7 @@
                 categoryId: form.categoryId,
                 firstDueDate: form.date
               });
+              touched.add('installments');
 
               for (let i = 1; i <= totalCount; i++) {
                 const dtStr = addMonthsSafe(form.date, i - 1);
@@ -2021,7 +3003,7 @@
                   type: 'expense',
                   categoryId: form.categoryId,
                   subCategory: form.subCategory,
-                  owner: form.owner,
+                  owner: normalizeOwner(form.owner),
                   cardId: form.cardId,
                   status: (i === 1 && txIsPaid.value) ? 'paid' : 'pending',
                   installmentId,
@@ -2042,7 +3024,7 @@
                 status: 'paid'
               };
               transactions.value.push(newTx);
-              applyAccountImpact(newTx);
+              if (applyAccountImpact(newTx)) touched.add('accounts');
               toastMessage = 'Transferência registrada!';
             } else if (isRecurringCheckbox.value && recurringCount.value > 1) {
               const totalCount = Number(recurringCount.value);
@@ -2058,14 +3040,14 @@
                   type: form.type,
                   categoryId: form.categoryId,
                   subCategory: form.subCategory,
-                  owner: form.owner,
+                  owner: normalizeOwner(form.owner),
                   accountId: (txPaymentMethod.value === 'account' || form.type === 'income') ? form.accountId : null,
                   cardId: (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null,
                   status: currentStatus,
                   isRecurring: true
                 };
                 transactions.value.push(newTx);
-                if (i === 0) applyAccountImpact(newTx);
+                if (i === 0 && applyAccountImpact(newTx)) touched.add('accounts');
               }
               toastMessage = `Recorrência de ${totalCount} meses criada!`;
             } else {
@@ -2077,18 +3059,19 @@
                 type: form.type,
                 categoryId: form.categoryId,
                 subCategory: form.subCategory,
-                owner: form.owner,
+                owner: normalizeOwner(form.owner),
                 accountId: (txPaymentMethod.value === 'account' || form.type === 'income') ? form.accountId : null,
                 cardId: (txPaymentMethod.value === 'card' && form.type === 'expense') ? form.cardId : null,
                 status
               };
               transactions.value.push(newTx);
-              applyAccountImpact(newTx);
+              if (applyAccountImpact(newTx)) touched.add('accounts');
             }
           }
 
+          const collectionsToSave = Array.from(touched);
           if (keepModalOpenAfterSave.value && !editingTransactionId.value) {
-            saveToStorage(toastMessage + ' Pronto para o próximo.');
+            saveCollections(collectionsToSave, toastMessage + ' Pronto para o próximo.');
             txForm.value.description = '';
             txForm.value.amount = null;
             isInstallmentCheckbox.value = false;
@@ -2100,7 +3083,7 @@
               descriptionInputRef.value?.focus();
             });
           } else {
-            saveToStorage(toastMessage);
+            saveCollections(collectionsToSave, toastMessage);
             closeActiveModal();
             nextTick(() => renderCharts());
           }
@@ -2129,14 +3112,14 @@
             categories.value.push({ id: newId, ...categoryForm.value });
             if (previousModal.value === 'transaction') txForm.value.categoryId = newId;
           }
-          saveToStorage('Categoria salva!');
+          saveCollections(['categories'], 'Categoria salva!');
           closeCategoryModal();
         };
         const deleteCategory = (id) => {
           if (transactions.value.some(t => t.categoryId === id)) { showToast('Categoria em uso em lançamentos.', 'warning'); return; }
           if (confirm('Excluir esta categoria?')) {
             categories.value = categories.value.filter(c => c.id !== id);
-            saveToStorage('Categoria excluída.');
+            saveCollections(['categories'], 'Categoria excluída.');
           }
         };
 
@@ -2149,14 +3132,14 @@
           } else {
             accounts.value.push({ id: 'acc_' + Date.now(), ...accountForm.value });
           }
-          saveToStorage('Conta salva!');
+          saveCollections(['accounts'], 'Conta salva!');
           closeActiveModal();
         };
         const deleteAccount = (id) => {
           if (transactions.value.some(t => t.accountId === id || t.destinationAccountId === id)) { showToast('Conta vinculada a lançamentos existentes.', 'warning'); return; }
           if (confirm('Excluir esta conta?')) {
             accounts.value = accounts.value.filter(a => a.id !== id);
-            saveToStorage('Conta excluída.');
+            saveCollections(['accounts'], 'Conta excluída.');
           }
         };
 
@@ -2168,7 +3151,7 @@
           } else {
             creditCards.value.push({ id: 'card_' + Date.now(), ...cardForm.value });
           }
-          saveToStorage('Cartão salvo!');
+          saveCollections(['creditCards'], 'Cartão salvo!');
           closeActiveModal();
         };
         const deleteCard = (id) => {
@@ -2176,15 +3159,33 @@
           if (confirm('Excluir este cartão?')) {
             creditCards.value = creditCards.value.filter(c => c.id !== id);
             if (selectedReportCard.value === id) selectedReportCard.value = '';
-            saveToStorage('Cartão excluído.');
+            saveCollections(['creditCards'], 'Cartão excluído.');
           }
         };
 
         const markAsPaid = (item) => {
           if (item.status === 'paid' || item.status === 'received') return;
           item.status = item.type === 'income' ? 'received' : 'paid';
-          applyAccountImpact(item);
-          saveToStorage('Lançamento liquidado!');
+          const accountChanged = applyAccountImpact(item);
+          const updates = {};
+          let canPatch = true;
+
+          const txKey = dbKeys.transactions[item.id];
+          if (txKey !== undefined) updates[`transactions/${txKey}/status`] = item.status;
+          else canPatch = false;
+
+          if (accountChanged && item.accountId) {
+            const acc = accountsById.value[item.accountId];
+            const accKey = dbKeys.accounts[item.accountId];
+            if (acc && accKey !== undefined) updates[`accounts/${accKey}/balance`] = acc.balance;
+            else canPatch = false;
+          }
+
+          if (canPatch) {
+            patchFirebasePaths(updates, 'Lançamento liquidado!');
+          } else {
+            saveCollections(accountChanged ? ['transactions', 'accounts'] : ['transactions'], 'Lançamento liquidado!');
+          }
           nextTick(() => renderCharts());
         };
 
@@ -2192,72 +3193,185 @@
           const tx = transactions.value.find(t => t.id === id);
           if (!tx) return;
           if (!confirm(`Excluir "${tx.description}" (${formatCurrency(tx.amount)})?`)) return;
-          revertAccountImpact(tx);
+          const touched = ['transactions'];
+          if (revertAccountImpact(tx)) touched.push('accounts');
           transactions.value = transactions.value.filter(t => t.id !== id);
           if (tx.installmentId && !transactions.value.some(t => t.installmentId === tx.installmentId)) {
             installments.value = installments.value.filter(i => i.id !== tx.installmentId);
+            touched.push('installments');
           }
-          saveToStorage('Lançamento excluído.');
+          saveCollections(touched, 'Lançamento excluído.');
           nextTick(() => renderCharts());
         };
 
         const deleteInstallmentGroup = (installmentId) => {
           const inst = installments.value.find(i => i.id === installmentId);
           if (!confirm(`Excluir TODAS as parcelas de "${inst?.description || 'este parcelamento'}"?`)) return;
-          transactions.value.filter(t => t.installmentId === installmentId).forEach(t => revertAccountImpact(t));
+          let accountChanged = false;
+          transactions.value.filter(t => t.installmentId === installmentId).forEach(t => {
+            if (revertAccountImpact(t)) accountChanged = true;
+          });
           transactions.value = transactions.value.filter(t => t.installmentId !== installmentId);
           installments.value = installments.value.filter(i => i.id !== installmentId);
-          saveToStorage('Parcelamento excluído.');
+          saveCollections(accountChanged ? ['transactions', 'installments', 'accounts'] : ['transactions', 'installments'], 'Parcelamento excluído.');
           nextTick(() => renderCharts());
         };
 
-        // ================= GRÁFICOS =================
+        // ================= GRÁFICOS INTERATIVOS =================
         let flowChartInstance = null;
         let donutChartInstance = null;
 
         const renderCharts = () => {
           const flowCanvas = document.getElementById('flowHistoryChart');
-          if (flowCanvas) {
-            const labels = [], incomeData = [], expenseData = [];
+          if (flowCanvas && typeof Chart !== 'undefined') {
+            const periods = [];
             for (let i = 5; i >= 0; i--) {
-              const d = new Date(currentDate.value.getFullYear(), currentDate.value.getMonth() - i, 1);
-              const mName = d.toLocaleString('pt-BR', { month: 'short' }).replace('.', '');
-              labels.push(mName.charAt(0).toUpperCase() + mName.slice(1));
-              const txs = getDashboardTransactionsForMonth(d.getFullYear(), d.getMonth());
-              incomeData.push(round2(txs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)));
-              expenseData.push(round2(txs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)));
+              const p = shiftMonth(currentDate.value.getFullYear(), currentDate.value.getMonth(), -i);
+              const mk = getMonthKey(p.year, p.month);
+              const isOpenOrFuture = mk >= todayMonthKey.value;
+              const label = `${MONTH_SHORT[p.month]}/${String(p.year).slice(-2)}${mk === todayMonthKey.value ? ' •' : ''}`;
+              const txs = getPeriodTransactions({
+                year: p.year,
+                month: p.month,
+                mode: periodViewMode.value,
+                scope: 'all',
+                owner: flowChartMode.value === 'owner' ? 'all' : dashboardOwner.value
+              });
+              periods.push({ ...p, mk, isOpenOrFuture, label, txs });
             }
+
+            const labels = periods.map(p => p.label);
+            let datasets = [];
+            let stacked = false;
+
+            if (flowChartMode.value === 'cards') {
+              stacked = true;
+              const fallbackColors = ['#f97316', '#8b5cf6', '#0ea5e9', '#06b6d4', '#ec4899', '#eab308'];
+              creditCards.value.forEach((card, idx) => {
+                const color = card.color || fallbackColors[idx % fallbackColors.length];
+                datasets.push({
+                  label: card.name,
+                  data: periods.map(p => round2(p.txs.filter(t => t.type === 'expense' && t.cardId === card.id).reduce((s, t) => s + Number(t.amount), 0))),
+                  backgroundColor: color,
+                  borderRadius: 4
+                });
+              });
+              const bankExp = periods.map(p => round2(p.txs.filter(t => t.type === 'expense' && !t.cardId).reduce((s, t) => s + Number(t.amount), 0)));
+              if (bankExp.some(v => v > 0)) {
+                datasets.push({
+                  label: 'Conta / Outros',
+                  data: bankExp,
+                  backgroundColor: isDark.value ? '#64748b' : '#94a3b8',
+                  borderRadius: 4
+                });
+              }
+            } else if (flowChartMode.value === 'owner') {
+              stacked = true;
+              datasets = [
+                {
+                  label: 'Meu',
+                  data: periods.map(p => round2(p.txs.filter(t => t.type === 'expense' && normalizeOwner(t.owner) === 'meu').reduce((s, t) => s + Number(t.amount), 0))),
+                  backgroundColor: '#6366f1',
+                  borderRadius: 5
+                },
+                {
+                  label: 'Pais',
+                  data: periods.map(p => round2(p.txs.filter(t => t.type === 'expense' && normalizeOwner(t.owner) === 'pais').reduce((s, t) => s + Number(t.amount), 0))),
+                  backgroundColor: '#9333ea',
+                  borderRadius: 5
+                }
+              ];
+            } else {
+              const incomeData = periods.map(p => round2(p.txs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)));
+              const expenseData = periods.map(p => round2(p.txs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)));
+              const netData = periods.map((_, idx) => round2(incomeData[idx] - expenseData[idx]));
+              datasets = [
+                {
+                  type: 'bar',
+                  label: 'Receitas',
+                  data: incomeData,
+                  backgroundColor: periods.map(p => p.isOpenOrFuture ? 'rgba(16, 185, 129, 0.55)' : '#10b981'),
+                  borderColor: '#10b981',
+                  borderWidth: periods.map(p => p.isOpenOrFuture ? 1.5 : 0),
+                  borderRadius: 6,
+                  order: 2
+                },
+                {
+                  type: 'bar',
+                  label: 'Despesas',
+                  data: expenseData,
+                  backgroundColor: periods.map(p => p.isOpenOrFuture ? 'rgba(244, 63, 94, 0.55)' : '#f43f5e'),
+                  borderColor: '#f43f5e',
+                  borderWidth: periods.map(p => p.isOpenOrFuture ? 1.5 : 0),
+                  borderRadius: 6,
+                  order: 2
+                },
+                {
+                  type: 'line',
+                  label: 'Resultado',
+                  data: netData,
+                  borderColor: '#6366f1',
+                  backgroundColor: '#6366f1',
+                  borderWidth: 2,
+                  pointRadius: 3.5,
+                  tension: 0.3,
+                  fill: false,
+                  order: 1
+                }
+              ];
+            }
+
             if (flowChartInstance) flowChartInstance.destroy();
             flowChartInstance = new Chart(flowCanvas, {
               type: 'bar',
-              data: {
-                labels,
-                datasets: [
-                  { label: 'Receitas', data: incomeData, backgroundColor: '#10b981', borderRadius: 6 },
-                  { label: 'Despesas', data: expenseData, backgroundColor: '#f43f5e', borderRadius: 6 }
-                ]
-              },
+              data: { labels, datasets },
               options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                onClick: (_evt, elements) => {
+                  if (!elements || elements.length === 0) return;
+                  const idx = elements[0].index;
+                  const target = periods[idx];
+                  if (target) selectMonthYear(target.year, target.month);
+                },
+                onHover: (evt, elements) => {
+                  if (evt?.native?.target) {
+                    evt.native.target.style.cursor = elements.length > 0 ? 'pointer' : 'default';
+                  }
+                },
                 plugins: {
-                  legend: { position: 'top', labels: { color: isDark.value ? '#cbd5e1' : '#475569' } },
-                  tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}` } }
+                  legend: { position: 'top', labels: { boxWidth: 10, color: isDark.value ? '#cbd5e1' : '#475569', font: { size: 11 } } },
+                  tooltip: {
+                    callbacks: {
+                      title: (items) => {
+                        const idx = items[0]?.dataIndex;
+                        const p = periods[idx];
+                        if (!p) return '';
+                        const suffix = p.mk === todayMonthKey.value ? ' (Em andamento)' : p.mk > todayMonthKey.value ? ' (Futuro)' : ' (Fechado)';
+                        return `${MONTH_NAMES[p.month]} ${p.year}${suffix}`;
+                      },
+                      label: (ctx) => `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`
+                    }
+                  }
                 },
                 scales: {
-                  x: { ticks: { color: isDark.value ? '#94a3b8' : '#64748b' }, grid: { display: false } },
-                  y: { ticks: { color: isDark.value ? '#94a3b8' : '#64748b', callback: (v) => 'R$ ' + v }, grid: { color: isDark.value ? '#334155' : '#f1f5f9' } }
+                  x: { stacked, ticks: { color: isDark.value ? '#94a3b8' : '#64748b', font: { size: 11 } }, grid: { display: false } },
+                  y: { stacked, ticks: { color: isDark.value ? '#94a3b8' : '#64748b', font: { size: 11 }, callback: (v) => 'R$ ' + Number(v).toLocaleString('pt-BR') }, grid: { color: isDark.value ? '#1e293b' : '#f1f5f9' } }
                 }
               }
             });
           }
 
           const donutCanvas = document.getElementById('categoryDonutChart');
-          if (donutCanvas) {
+          if (donutCanvas && typeof Chart !== 'undefined') {
             const catMap = {};
+            let totalExp = 0;
             dashboardTransactions.value.filter(t => t.type === 'expense').forEach(t => {
               const cName = getCategoryName(t.categoryId);
-              catMap[cName] = round2((catMap[cName] || 0) + Number(t.amount));
+              const val = Number(t.amount) || 0;
+              catMap[cName] = round2((catMap[cName] || 0) + val);
+              totalExp += val;
             });
             const entries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
             const labels = entries.map(e => e[0]);
@@ -2271,7 +3385,7 @@
                 labels: hasData ? labels : ['Sem Gastos'],
                 datasets: [{
                   data: hasData ? data : [1],
-                  backgroundColor: hasData ? ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#14b8a6', '#f97316', '#94a3b8'] : ['#334155'],
+                  backgroundColor: hasData ? ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#14b8a6', '#f97316', '#94a3b8'] : [isDark.value ? '#1e293b' : '#e2e8f0'],
                   borderWidth: 0
                 }]
               },
@@ -2279,20 +3393,36 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                  legend: { position: 'bottom', labels: { boxWidth: 10, color: isDark.value ? '#cbd5e1' : '#475569', font: { size: 10 } } },
-                  tooltip: { callbacks: { label: (ctx) => hasData ? `${ctx.label}: ${formatCurrency(ctx.parsed)}` : 'Sem gastos no período' } }
+                  legend: { display: false },
+                  tooltip: {
+                    callbacks: {
+                      label: (ctx) => {
+                        if (!hasData) return 'Sem gastos no período';
+                        const pct = totalExp > 0 ? ((ctx.parsed / totalExp) * 100).toFixed(1) : '0.0';
+                        return `${ctx.label}: ${formatCurrency(ctx.parsed)} (${pct}%)`;
+                      }
+                    }
+                  }
                 },
-                cutout: '70%'
+                cutout: '72%'
               }
             });
           }
         };
 
         // ================= WATCHERS & LIFECYCLE =================
-        watch(currentTab, (newTab) => { if (newTab === 'dashboard') nextTick(() => renderCharts()); });
-        watch(dashboardViewMode, (v) => { setPref('fluxo_dash_view', v); if (currentTab.value === 'dashboard') nextTick(() => renderCharts()); });
+        watch(currentTab, (newTab) => {
+          showMobileMenu.value = false;
+          if (newTab === 'dashboard') nextTick(() => renderCharts());
+        });
+        watch(periodViewMode, (v) => {
+          setPref('fluxo_dash_view', v);
+          setPref('fluxo_tx_view', v);
+          if (currentTab.value === 'dashboard') nextTick(() => renderCharts());
+        });
+        watch(filterInvoiceScope, (v) => setPref('fluxo_tx_scope', v));
         watch(dashboardOwner, (v) => { setPref('fluxo_dash_owner', v); if (currentTab.value === 'dashboard') nextTick(() => renderCharts()); });
-        watch(filterViewMode, (v) => setPref('fluxo_tx_view', v));
+        watch(flowChartMode, (v) => { setPref('fluxo_chart_mode', v); if (currentTab.value === 'dashboard') nextTick(() => renderCharts()); });
         watch(selectedReportCard, (v) => { setPref('fluxo_report_card', v); loadBankInvoiceAmount(); });
         watch(currentMonthKey, () => loadBankInvoiceAmount());
         watch(bankInvoiceAmount, (v) => { if (selectedReportCard.value) setPref(bankAmountStorageKey.value, v === null ? '' : String(v)); });
@@ -2304,10 +3434,14 @@
         });
 
         const handleKeydown = (e) => {
-          if (e.key === 'Escape' && activeModal.value) {
-            if (activeModal.value === 'category') closeCategoryModal();
-            else if (activeModal.value === 'installment_prompt') activeModal.value = 'transaction';
-            else closeActiveModal();
+          if (e.key === 'Escape') {
+            if (showMonthPicker.value) { showMonthPicker.value = false; return; }
+            if (showMobileMenu.value) { showMobileMenu.value = false; return; }
+            if (activeModal.value) {
+              if (activeModal.value === 'category') closeCategoryModal();
+              else if (activeModal.value === 'installment_prompt') activeModal.value = 'transaction';
+              else closeActiveModal();
+            }
           }
         };
 
@@ -2330,26 +3464,32 @@
         onUnmounted(() => {
           window.removeEventListener('keydown', handleKeydown);
           if (activeDataRef) activeDataRef.off();
+          if (flowChartInstance) { flowChartInstance.destroy(); flowChartInstance = null; }
+          if (donutChartInstance) { donutChartInstance.destroy(); donutChartInstance = null; }
         });
 
         return {
+          MONTH_SHORT,
           appName, appIcon, isAuthenticated, isLoggingIn, isLoadingData, isSaving, loginEmail, loginPassword, loginError, handleLogin, handleGoogleLogin, handleLogout,
           toasts, dismissToast,
-          getBankLogo, failedLogos, onLogoError, isDark, currentTab, tabs, currentMonthFormatted, changeMonth, goToCurrentMonth, toggleTheme, formatCurrency, formatDate,
-          dashboardViewMode, dashboardOwner, dashboardMetrics, dashboardCardsSummary, openCardReport,
+          getBankLogo, failedLogos, onLogoError, isDark, currentTab, tabs, currentDate, currentMonthFormatted, currentMonthShort, currentMonthKey, todayMonthKey, isCurrentMonth, previousPeriodLabel,
+          showMonthPicker, monthPickerYear, showMobileMenu, toggleMonthPicker, selectMonthYear, changeMonth, goToCurrentMonth, toggleTheme, formatCurrency, formatDate, formatShortDate,
+          periodViewMode, dashboardViewMode, dashboardOwner, toggleDashboardOwnerFilter, flowChartMode, periodStatusInfo,
+          dashboardMetrics, previousPeriodMetrics, periodComparison, dashboardOwnerSplit, dashboardExpenseComposition, topCategoriesBreakdown,
+          cardsSummaryByMonth, dashboardCardsSummary, openCardReport,
           accounts, creditCards, categories, transactions, installments, totalAccountsBalance, projectedMonthEndBalance, totalFutureInstallmentsAmount,
-          filteredTransactions, filteredTotals, selectedCardCycleInfo, hasActiveFilters, clearFilters, sortKey, sortDir, toggleSort, exportCSV, exportBackupJSON,
+          filteredTransactions, filteredTotals, selectedCardCycleInfo, hasActiveFilters, activeSecondaryFiltersCount, activeFilterChips, showAdvancedFilters, filterInvoiceScope, clearFilters, sortKey, sortDir, toggleSort, exportCSV, exportBackupJSON,
           installmentStatusFilter, installmentOwnerFilter, filteredInstallmentSummaryList,
-          getCategoryName, getAccountName, getCardName, getCardBank, getCardSpent, getCardSpentByOwner, getCardCycleDates, translateStatus,
+          getCategoryName, getAccountName, getCardName, getCardBank, getCardCycleDates, translateStatus,
           searchQuery, filterViewMode, filterType, filterCategory, filterSubCategory, filterOwner, filterStatus, filterInstallment, filterCard, availableSubCategories,
-          activeModal, closeActiveModal, openModal, descriptionInputRef, txForm, txPaymentMethod, txIsPaid, availableCategories, editingTransactionId, editTransaction,
+          activeModal, closeActiveModal, openModal, descriptionInputRef, txForm, txPaymentMethod, txIsPaid, txInvoicePreview, availableCategories, editingTransactionId, editTransaction,
           saveTransaction, executeTransactionSave, keepModalOpenAfterSave, onDescriptionChange, autoFillNotice,
           markAsPaid, deleteTransaction, deleteInstallmentGroup,
           categoryForm, saveCategory, openCategoryFromTransaction, closeCategoryModal, editCategory, deleteCategory, editingCategoryId,
           accountForm, saveAccount, editAccount, deleteAccount, editingAccountId,
           cardForm, saveCard, editCard, deleteCard, editingCardId,
           selectedReportCard, currentInvoiceDetails, reportHeaderTitle, reportGeneratedAt, invoiceTransactions, invoiceTotal, invoiceTotalMeu, invoiceTotalPais,
-          invoiceFilter, filteredInvoiceTransactions, displayedInvoiceTotal, reconciledStats, toggleReconciled, bankInvoiceAmount, invoiceDifference,
+          invoiceFilter, invoiceReconcileFilter, filteredInvoiceTransactions, displayedInvoiceTotal, reconciledStats, unreconciledVisibleCount, toggleReconciled, markAllVisibleReconciled, bankInvoiceAmount, invoiceDifference,
           pendingInvoiceStats, openPayInvoiceModal, payInvoiceForm, confirmPayInvoice,
           invoiceDateForm, openInvoiceDateModal, saveInvoiceDates, printReport, exportPDF, isExportingPdf,
           uniqueDescriptions, isInstallmentCheckbox, txInstallmentsCount, txInstallmentValueMode, installmentPreview, isRecurringCheckbox, recurringCount
